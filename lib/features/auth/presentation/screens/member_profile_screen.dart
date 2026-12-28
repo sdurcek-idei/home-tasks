@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:home_widget/home_widget.dart';
@@ -6,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/constants/colors.dart';
 import '../../../../core/providers/language_provider.dart';
 import '../../../../core/providers/theme_provider.dart';
+import '../../../../core/services/app_config.dart';
 import '../../../../core/utils/avatar_helper.dart';
 import '../../domain/entities/user_entity.dart';
 import '../providers/auth_provider.dart';
@@ -1562,8 +1564,262 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
               );
             },
           ),
+          const SizedBox(height: 24),
+          // Clean Start / Reset Data Card (Parent Only)
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: Colors.redAccent.withOpacity(isDark ? 0.12 : 0.06),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: Colors.redAccent.withOpacity(0.35)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Text('🔄', style: TextStyle(fontSize: 20)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Čistý štart (Reset bodov a úloh)',
+                        style: TextStyle(
+                          color: isDark ? Colors.red.shade200 : Colors.red.shade800,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 15,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Vynuluj body detí a zmaž testovacie úlohy pred ostrým štartom rodiny.',
+                  style: TextStyle(
+                    color: isDark ? Colors.white70 : const Color(0xFF64748B),
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => _showFamilyResetDialog(context, authProvider, isDark),
+                    icon: const Icon(Icons.restart_alt_rounded, size: 18),
+                    label: const Text(
+                      'Otvoriť nastavenia resetu',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.redAccent,
+                      side: const BorderSide(color: Colors.redAccent),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
+    );
+  }
+
+  Future<void> _showFamilyResetDialog(
+    BuildContext context,
+    AuthProvider authProvider,
+    bool isDark,
+  ) async {
+    bool resetPoints = true;
+    bool deleteTasks = true;
+    bool resetRewardRequests = true;
+    bool deleteLearningData = false;
+    bool isRunning = false;
+
+    final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
+    final subTextColor = isDark ? Colors.white70 : const Color(0xFF64748B);
+
+    await showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            return AlertDialog(
+              backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
+                side: isDark ? BorderSide(color: Colors.white.withOpacity(0.14)) : BorderSide.none,
+              ),
+              title: Row(
+                children: [
+                  const Text('🔄 ', style: TextStyle(fontSize: 22)),
+                  Expanded(
+                    child: Text(
+                      'Čistý štart rodiny',
+                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: textColor),
+                    ),
+                  ),
+                ],
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Vyber, čo chceš vynulovať (profily členov rodiny a PINy zostanú zachované):',
+                      style: TextStyle(fontSize: 13, color: subTextColor),
+                    ),
+                    const SizedBox(height: 10),
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      activeColor: Colors.redAccent,
+                      title: Text('Body a série (streak) všetkých detí na 0', style: TextStyle(color: textColor, fontSize: 13, fontWeight: FontWeight.w700)),
+                      value: resetPoints,
+                      onChanged: isRunning ? null : (v) => setDialogState(() => resetPoints = v ?? true),
+                    ),
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      activeColor: Colors.redAccent,
+                      title: Text('Vymazať všetky úlohy a domácu výpomoc', style: TextStyle(color: textColor, fontSize: 13, fontWeight: FontWeight.w700)),
+                      value: deleteTasks,
+                      onChanged: isRunning ? null : (v) => setDialogState(() => deleteTasks = v ?? true),
+                    ),
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      activeColor: Colors.redAccent,
+                      title: Text('Vymazať žiadosti o odmeny a príspevky', style: TextStyle(color: textColor, fontSize: 13, fontWeight: FontWeight.w700)),
+                      value: resetRewardRequests,
+                      onChanged: isRunning ? null : (v) => setDialogState(() => resetRewardRequests = v ?? true),
+                    ),
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      activeColor: Colors.redAccent,
+                      title: Text('Vymazať aj testy, Creeper výzvy a knižky', style: TextStyle(color: textColor, fontSize: 13, fontWeight: FontWeight.w700)),
+                      value: deleteLearningData,
+                      onChanged: isRunning ? null : (v) => setDialogState(() => deleteLearningData = v ?? false),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isRunning ? null : () => Navigator.of(dialogCtx).pop(),
+                  child: Text('Zrušiť', style: TextStyle(color: subTextColor)),
+                ),
+                ElevatedButton.icon(
+                  onPressed: isRunning
+                      ? null
+                      : () async {
+                          setDialogState(() => isRunning = true);
+                          try {
+                            final familyId = authProvider.currentUser?.familyId ?? authProvider.currentUser?.uid ?? '';
+                            if (!AppConfig.useMockData && familyId.isNotEmpty) {
+                              final db = FirebaseFirestore.instance;
+                              final childIds = authProvider.children.map((c) => c.uid).toSet();
+
+                              if (resetPoints) {
+                                final usersSnap = await db.collection('users').where('familyId', isEqualTo: familyId).get();
+                                final batch = db.batch();
+                                for (final doc in usersSnap.docs) {
+                                  if ((doc.data()['role'] as String?) == 'child') {
+                                    batch.update(doc.reference, {
+                                      'points': 0,
+                                      'streakCount': 0,
+                                      'lastStreakCompletedDate': null,
+                                    });
+                                  }
+                                }
+                                await batch.commit();
+                              }
+
+                              if (deleteTasks) {
+                                final tasksSnap = await db.collection('tasks').where('familyId', isEqualTo: familyId).get();
+                                final batch = db.batch();
+                                for (final doc in tasksSnap.docs) {
+                                  batch.delete(doc.reference);
+                                }
+                                // Also clean up any legacy tasks linked only by assignedTo childId
+                                if (childIds.isNotEmpty) {
+                                  for (final cid in childIds) {
+                                    final legacySnap = await db.collection('tasks').where('assignedTo', isEqualTo: cid).get();
+                                    for (final doc in legacySnap.docs) {
+                                      batch.delete(doc.reference);
+                                    }
+                                  }
+                                }
+                                await batch.commit();
+                              }
+
+                              if (resetRewardRequests) {
+                                final reqSnap = await db.collection('reward_requests').where('familyId', isEqualTo: familyId).get();
+                                final rewSnap = await db.collection('rewards').where('familyId', isEqualTo: familyId).get();
+                                final batch = db.batch();
+                                for (final doc in reqSnap.docs) {
+                                  batch.delete(doc.reference);
+                                }
+                                for (final doc in rewSnap.docs) {
+                                  batch.update(doc.reference, {'contributions': {}});
+                                }
+                                await batch.commit();
+                              }
+
+                              if (deleteLearningData) {
+                                final testsSnap = await db.collection('families').doc(familyId).collection('tests').get();
+                                final creeperSnap = await db.collection('families').doc(familyId).collection('creeper_quests').get();
+                                final booksSnap = await db.collection('book_diary').where('familyId', isEqualTo: familyId).get();
+                                final batch = db.batch();
+                                for (final doc in testsSnap.docs) {
+                                  batch.delete(doc.reference);
+                                }
+                                for (final doc in creeperSnap.docs) {
+                                  batch.delete(doc.reference);
+                                }
+                                for (final doc in booksSnap.docs) {
+                                  batch.delete(doc.reference);
+                                }
+                                await batch.commit();
+                              }
+                            }
+
+                            await authProvider.loadChildren();
+                            await authProvider.reloadCurrentUser();
+
+                            if (dialogCtx.mounted) Navigator.of(dialogCtx).pop();
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('✅ Čistý štart hotový! Môžeš začať nanovo.'),
+                                  backgroundColor: Color(0xFF10B981),
+                                ),
+                              );
+                            }
+                          } catch (e) {
+                            if (dialogCtx.mounted) setDialogState(() => isRunning = false);
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Chyba resetu: $e'), backgroundColor: Colors.redAccent),
+                              );
+                            }
+                          }
+                        },
+                  icon: isRunning
+                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : const Icon(Icons.delete_sweep_rounded),
+                  label: const Text('Resetovať', style: TextStyle(fontWeight: FontWeight.w900)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.redAccent,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
     );
   }
 
