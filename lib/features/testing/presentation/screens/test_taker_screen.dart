@@ -299,22 +299,23 @@ class _TestTakerScreenState extends State<TestTakerScreen> {
       final testProvider = Provider.of<TestProvider>(context, listen: false);
 
       await testProvider.submitTestAnswers(
-        familyId: widget.test.parentId, // parent owns family context
+        familyId: authProvider.currentUser?.familyId ?? widget.test.parentId,
         childId: widget.test.childId,
         test: widget.test,
         answeredQuestions: _questions,
         authProvider: authProvider,
       );
 
+      if (!mounted) return;
       setState(() {
         _isSubmitted = true;
         _isSubmitting = false;
       });
     } catch (e) {
-      setState(() {
-        _isSubmitting = false;
-      });
       if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text("Chyba odovzdania: $e"), backgroundColor: Colors.redAccent),
         );
@@ -336,12 +337,20 @@ class _TestTakerScreenState extends State<TestTakerScreen> {
   bool _isUploadingPhoto = false;
 
   Future<void> _pickTranscriptionPhoto(ImageSource source) async {
-    final picker = ImagePicker();
-    final img = await picker.pickImage(source: source, maxWidth: 1200, maxHeight: 1200, imageQuality: 85);
-    if (img != null) {
-      setState(() {
-        _pickedPhotoPath = img.path;
-      });
+    try {
+      final picker = ImagePicker();
+      final img = await picker.pickImage(source: source, maxWidth: 1200, maxHeight: 1200, imageQuality: 85);
+      if (img != null && mounted) {
+        setState(() {
+          _pickedPhotoPath = img.path;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Chyba výberu fotky: $e"), backgroundColor: Colors.redAccent),
+        );
+      }
     }
   }
 
@@ -352,9 +361,10 @@ class _TestTakerScreenState extends State<TestTakerScreen> {
     });
 
     try {
+      final authProvider = Provider.of<AuthProvider>(context, listen: false);
       final testProvider = Provider.of<TestProvider>(context, listen: false);
       await testProvider.submitTranscriptionPhoto(
-        familyId: widget.test.parentId,
+        familyId: authProvider.currentUser?.familyId ?? widget.test.parentId,
         testId: widget.test.id,
         photoUrl: _pickedPhotoPath!,
       );
@@ -406,6 +416,18 @@ class _TestTakerScreenState extends State<TestTakerScreen> {
       return _buildReviewListScreen(isSk, subjectColor, isDark: isDark, kidColor: kidColor, kidGradient: kidGradient);
     }
 
+    if (_questions.isEmpty) {
+      return Scaffold(
+        backgroundColor: isDark ? const Color(0xFF0D0F18) : const Color(0xFFF8FAFC),
+        appBar: AppBar(title: Text(widget.test.title)),
+        body: Center(
+          child: Text(
+            isSk ? "Tento test neobsahuje žiadne otázky." : "This test has no questions.",
+            style: TextStyle(color: isDark ? Colors.white70 : AppColors.textDark),
+          ),
+        ),
+      );
+    }
 
     final q = _questions[_currentQuestionIndex];
 

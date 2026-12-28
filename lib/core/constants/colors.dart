@@ -55,7 +55,7 @@ class AppColors {
     {
       'name': 'Amber',
       'gradient': [Color(0xFFD97706), Color(0xFFB45309)],
-      'swatchColor': Color(0xFBF59E0B),
+      'swatchColor': Color(0xFFF59E0B),
     },
     {
       'name': 'Cyan',

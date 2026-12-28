@@ -160,104 +160,126 @@ class _TestPreviewDialogState extends State<TestPreviewDialog> {
 
   void _showPrintPreviewModal(TestModel test) {
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
-    final parentColor = AppColors.getThemeColorByIndex(authProvider.currentUser?.themeIndex ?? 0);
+    final isDark = Provider.of<ThemeProvider>(context, listen: false).isDarkMode;
+    final parentColor = AppColors.getThemeColorByIndex(
+      authProvider.currentUser?.themeIndex,
+      displayName: authProvider.currentUser?.displayName,
+      avatarUrl: authProvider.currentUser?.avatarUrl,
+    );
+    final textColor = isDark ? Colors.white : AppColors.textDark;
+    final subTextColor = isDark ? Colors.white70 : Colors.grey.shade700;
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: isDark ? BorderSide(color: Colors.white.withOpacity(0.14)) : BorderSide.none,
+        ),
         title: Row(
           children: [
             Icon(Icons.print_rounded, color: parentColor),
             const SizedBox(width: 8),
-            const Text("Tlačový náhľad testu 🖨️", style: TextStyle(fontWeight: FontWeight.bold)),
+            Expanded(
+              child: Text(
+                "Tlačový náhľad testu 🖨️",
+                style: TextStyle(fontWeight: FontWeight.bold, color: textColor),
+              ),
+            ),
           ],
         ),
         content: SizedBox(
           width: double.maxFinite,
           child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.amber.shade50,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.amber.shade200),
-                  ),
-                  child: const Text(
-                    "Pripravené na tlač. Môžete vytlačiť tento test na papier pre dieťa.",
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.amber),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Center(
-                  child: Text(
-                    test.title.toUpperCase(),
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, letterSpacing: 1.1),
-                  ),
-                ),
-                Text("Meno dieťaťa: ____________________", style: TextStyle(color: Colors.grey.shade700)),
-                Text("Dátum: ${DateTime.now().day}.${DateTime.now().month}.${DateTime.now().year}", style: TextStyle(color: Colors.grey.shade700)),
-                const Divider(height: 24),
-                if (test.isTranscription && test.transcriptionText != null) ...[
-                  const Text("PREPÍŠ NASLEDUJÚCI TEXT RUKOU NA PAPIER:", style: TextStyle(fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 8),
+            child: DefaultTextStyle(
+              style: TextStyle(color: textColor, fontSize: 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Container(
-                    padding: const EdgeInsets.all(14),
+                    padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Colors.grey.shade50,
-                      border: Border.all(color: Colors.grey.shade300),
-                      borderRadius: BorderRadius.circular(8),
+                      color: isDark ? Colors.amber.withOpacity(0.15) : Colors.amber.shade50,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: isDark ? Colors.amber.withOpacity(0.4) : Colors.amber.shade200),
                     ),
                     child: Text(
-                      test.transcriptionText!,
-                      style: const TextStyle(fontSize: 16, height: 1.6, fontFamily: 'monospace'),
+                      "Pripravené na tlač. Môžete vytlačiť tento test na papier pre dieťa.",
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? Colors.amber.shade300 : Colors.amber.shade900,
+                      ),
                     ),
                   ),
-                ] else ...[
-                  ...test.questions.asMap().entries.map((entry) {
-                    final idx = entry.key + 1;
-                    final q = entry.value;
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 16.0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text("$idx. ${q.question}", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                          const SizedBox(height: 6),
-                          if (q.type == 'multiple_choice' && q.options != null)
-                            ...q.options!.map((opt) => Padding(
-                                  padding: const EdgeInsets.only(left: 12, bottom: 4),
-                                  child: Text("□  $opt"),
-                                ))
-                          else if (q.type == 'matching' && q.pairs != null)
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: q.pairs!.keys.map((k) => Text("• $k")).toList(),
-                                  ),
-                                ),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: q.pairs!.values.map((v) => Text("• $v")).toList(),
-                                  ),
-                                ),
-                              ],
-                            )
-                          else
-                            const Text("Odpoveď: __________________________________", style: TextStyle(color: Colors.grey)),
-                        ],
+                  const SizedBox(height: 16),
+                  Center(
+                    child: Text(
+                      test.title.toUpperCase(),
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, letterSpacing: 1.1, color: textColor),
+                    ),
+                  ),
+                  Text("Meno dieťaťa: ____________________", style: TextStyle(color: subTextColor)),
+                  Text("Dátum: ${DateTime.now().day}.${DateTime.now().month}.${DateTime.now().year}", style: TextStyle(color: subTextColor)),
+                  const Divider(height: 24),
+                  if (test.isTranscription && test.transcriptionText != null) ...[
+                    Text("PREPÍŠ NASLEDUJÚCI TEXT RUKOU NA PAPIER:", style: TextStyle(fontWeight: FontWeight.bold, color: textColor)),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF0F172A) : Colors.grey.shade50,
+                        border: Border.all(color: isDark ? Colors.white.withOpacity(0.14) : Colors.grey.shade300),
+                        borderRadius: BorderRadius.circular(8),
                       ),
-                    );
-                  }),
+                      child: Text(
+                        test.transcriptionText!,
+                        style: TextStyle(fontSize: 16, height: 1.6, fontFamily: 'monospace', color: textColor),
+                      ),
+                    ),
+                  ] else ...[
+                    ...test.questions.asMap().entries.map((entry) {
+                      final idx = entry.key + 1;
+                      final q = entry.value;
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 16.0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text("$idx. ${q.question}", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: textColor)),
+                            const SizedBox(height: 6),
+                            if (q.type == 'multiple_choice' && q.options != null)
+                              ...q.options!.map((opt) => Padding(
+                                    padding: const EdgeInsets.only(left: 12, bottom: 4),
+                                    child: Text("□  $opt", style: TextStyle(color: textColor)),
+                                  ))
+                            else if (q.type == 'matching' && q.pairs != null)
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: q.pairs!.keys.map((k) => Text("• $k", style: TextStyle(color: textColor))).toList(),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: q.pairs!.values.map((v) => Text("• $v", style: TextStyle(color: textColor))).toList(),
+                                    ),
+                                  ),
+                                ],
+                              )
+                            else
+                              const Text("Odpoveď: __________________________________", style: TextStyle(color: Colors.grey)),
+                          ],
+                        ),
+                      );
+                    }),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),

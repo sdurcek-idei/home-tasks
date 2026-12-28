@@ -107,7 +107,7 @@ class ExerciseService {
         if (!list.contains(dateStr)) {
           list.add(dateStr);
           completions[childId] = list;
-          _mockExercises[idx] = exercise.copyWith(completions: completions) as ExerciseModel;
+          _mockExercises[idx] = ExerciseModel.fromEntity(exercise.copyWith(completions: completions));
           
           // Increment points
           AuthService.mockUpdateChildPoints(childId, points);
@@ -120,26 +120,31 @@ class ExerciseService {
 
     try {
       final docRef = _firestore.collection('exercises').doc(id);
-      final doc = await docRef.get();
-      if (!doc.exists) {
-        throw const DatabaseFailure("Exercise not found");
-      }
-      
-      final data = doc.data()!;
-      final completions = Map<String, dynamic>.from(data['completions'] ?? {});
-      final childCompletions = List<String>.from(completions[childId] ?? []);
-      
-      if (!childCompletions.contains(dateStr)) {
+      final userRef = _firestore.collection('users').doc(childId);
+
+      await _firestore.runTransaction((transaction) async {
+        final doc = await transaction.get(docRef);
+        if (!doc.exists) {
+          throw const DatabaseFailure("Exercise not found");
+        }
+
+        final data = doc.data()!;
+        final completions = Map<String, dynamic>.from(data['completions'] ?? {});
+        final childCompletions = List<String>.from(completions[childId] ?? []);
+
+        if (childCompletions.contains(dateStr)) return;
+
+        final userDoc = await transaction.get(userRef);
+
         childCompletions.add(dateStr);
         completions[childId] = childCompletions;
-        
-        final batch = _firestore.batch();
-        batch.update(docRef, {'completions': completions});
-        batch.update(_firestore.collection('users').doc(childId), {
-          'points': FieldValue.increment(points)
-        });
-        await batch.commit();
-      }
+
+        transaction.update(docRef, {'completions': completions});
+        if (userDoc.exists) {
+          final currentPoints = (userDoc.data()?['points'] as num? ?? 0).toInt();
+          transaction.update(userRef, {'points': currentPoints + points});
+        }
+      });
     } catch (e) {
       throw DatabaseFailure("Failed to complete exercise: $e");
     }

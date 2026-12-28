@@ -19,6 +19,17 @@ service cloud.firestore {
       match /tests/{testId} {
         allow read, write: if true;
       }
+      match /ai_agent_chats/{chatId} {
+        allow read, write: if true;
+      }
+      match /members/{childId}/learning_profile/{docId} {
+        allow read, write: if true;
+      }
+    }
+    
+    // Exercises
+    match /exercises/{exerciseId} {
+      allow read, write: if true;
     }
     
     // Users

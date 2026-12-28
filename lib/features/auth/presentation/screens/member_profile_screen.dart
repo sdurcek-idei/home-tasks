@@ -664,44 +664,53 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: AppColors.parentPrimary.withOpacity(0.12),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.parentPrimary.withOpacity(0.25)),
-                    ),
-                    child: Column(
-                      children: [
-                        Text(
-                          "${isSk ? 'Kód rodiny' : 'Family Code'}: ${familyCode ?? '—'}",
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.parentPrimary,
-                          ),
+                  Builder(
+                    builder: (context) {
+                      final profileColor = AppColors.getThemeColorByIndex(
+                        parentUser.themeIndex,
+                        displayName: parentUser.displayName,
+                        avatarUrl: parentUser.avatarUrl,
+                      );
+                      return Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: profileColor.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: profileColor.withOpacity(0.25)),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          "${isSk ? 'Heslo rodiny' : 'Family Password'}: $familyPassword",
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.parentPrimary,
-                          ),
+                        child: Column(
+                          children: [
+                            Text(
+                              "${isSk ? 'Kód rodiny' : 'Family Code'}: ${familyCode ?? '—'}",
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: profileColor,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              "${isSk ? 'Heslo rodiny' : 'Family Password'}: $familyPassword",
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: profileColor,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              "${isSk ? 'Osobný kód' : 'Personal PIN'}: ${parentUser.loginCode ?? '—'}",
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: profileColor.withOpacity(0.9),
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          "${isSk ? 'Osobný kód' : 'Personal PIN'}: ${parentUser.loginCode ?? '—'}",
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.parentPrimary.withOpacity(0.9),
-                          ),
-                        ),
-                      ],
-                    ),
+                      );
+                    },
                   ),
                 ],
               ),
@@ -1258,7 +1267,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              "Zvoľ si priehľadné alebo biele pozadie",
+                              "Zvoľ si priehľadné, biele alebo tmavé pozadie",
                               style: TextStyle(color: isDark ? Colors.white.withOpacity(0.6) : Colors.grey.shade600, fontSize: 12),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,

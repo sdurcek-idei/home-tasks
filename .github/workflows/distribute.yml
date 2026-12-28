@@ -43,7 +43,7 @@ jobs:
         run: flutter test
 
       - name: Build Release APK
-        run: flutter build apk --release
+        run: flutter build apk --release --build-number=${{ github.run_number }}
 
       - name: Distribute APK to Firebase App Distribution
         if: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}

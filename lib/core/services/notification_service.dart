@@ -114,7 +114,7 @@ class NotificationService {
               
               // Always try to mark it read in Firestore so it stops querying
               try {
-                change.doc.reference.update({'read': true});
+                await change.doc.reference.update({'read': true});
               } catch (e) {
                 debugPrint("Failed to update read status in Firestore: $e");
               }
@@ -191,8 +191,9 @@ class NotificationService {
 }
 
 // Global top-level background message handler for Firebase
+@pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   if (kDebugMode) {
-    print("Handling a background message: ${message.messageId}");
+    debugPrint("Handling a background message: ${message.messageId}");
   }
 }

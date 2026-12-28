@@ -179,7 +179,10 @@ class _FloatingIslandNavBarState extends State<FloatingIslandNavBar> {
                                   borderRadius: BorderRadius.circular(22),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: const Color(0xFFF97316).withOpacity(0.42),
+                                      color: (widget.activePillGradient is LinearGradient
+                                              ? (widget.activePillGradient as LinearGradient).colors.first
+                                              : const Color(0xFFF97316))
+                                          .withOpacity(0.42),
                                       blurRadius: 14,
                                       offset: const Offset(0, 4),
                                     ),

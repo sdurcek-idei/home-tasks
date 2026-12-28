@@ -47,37 +47,45 @@ class _AvatarSelectorState extends State<AvatarSelector> {
     } catch (e) {
       debugPrint("Failed to pick avatar image: $e");
     } finally {
-      setState(() => _isCustomLoading = false);
+      if (mounted) {
+        setState(() => _isCustomLoading = false);
+      }
     }
   }
 
   void _showImageSourceOptions(BuildContext context, String Function(String) t) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     showModalBottomSheet(
       context: context,
+      useSafeArea: true,
+      backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (dialogContext) {
         return SafeArea(
-          child: Wrap(
-            children: [
-              ListTile(
-                leading: const Icon(Icons.camera_alt_rounded, color: AppColors.parentPrimary),
-                title: Text(t('take_photo_btn')),
-                onTap: () {
-                  Navigator.of(dialogContext).pop();
-                  _pickImage(ImageSource.camera);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.photo_library_rounded, color: AppColors.parentPrimary),
-                title: Text(t('choose_gallery_btn')),
-                onTap: () {
-                  Navigator.of(dialogContext).pop();
-                  _pickImage(ImageSource.gallery);
-                },
-              ),
-            ],
+          child: Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.of(dialogContext).padding.bottom + 8),
+            child: Wrap(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.camera_alt_rounded, color: AppColors.parentPrimary),
+                  title: Text(t('take_photo_btn')),
+                  onTap: () {
+                    Navigator.of(dialogContext).pop();
+                    _pickImage(ImageSource.camera);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.photo_library_rounded, color: AppColors.parentPrimary),
+                  title: Text(t('choose_gallery_btn')),
+                  onTap: () {
+                    Navigator.of(dialogContext).pop();
+                    _pickImage(ImageSource.gallery);
+                  },
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -87,6 +95,7 @@ class _AvatarSelectorState extends State<AvatarSelector> {
   @override
   Widget build(BuildContext context) {
     final t = Provider.of<LanguageProvider>(context).translate;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isCustomSelected = widget.selectedAvatarUrl?.startsWith('data:image') ?? false;
     final isCustomModularSelected = widget.selectedAvatarUrl?.startsWith(CustomAvatarHelper.prefix) ?? false;
 
@@ -95,7 +104,7 @@ class _AvatarSelectorState extends State<AvatarSelector> {
       children: [
         Text(
           t('preset_avatars_label'),
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textDark),
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: isDark ? Colors.white : AppColors.textDark),
         ),
         const SizedBox(height: 12),
         

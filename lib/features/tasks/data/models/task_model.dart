@@ -55,6 +55,9 @@ class TaskModel extends TaskEntity {
       case 'approved':
         taskStatus = TaskStatus.approved;
         break;
+      case 'rejected':
+        taskStatus = TaskStatus.rejected;
+        break;
       case 'pending':
       default:
         taskStatus = TaskStatus.pending;
@@ -200,6 +203,7 @@ class TaskModel extends TaskEntity {
       taskType: entity.taskType,
       timeOfDay: entity.timeOfDay,
       priority: entity.priority,
+      iconKey: entity.iconKey,
       excludedDates: entity.excludedDates,
       completions: entity.completions,
       dutySubmissions: entity.dutySubmissions,

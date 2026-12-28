@@ -56,6 +56,7 @@ class _ParentDashboardState extends State<ParentDashboard> with SingleTickerProv
 
   StreamSubscription<String>? _notificationSubscription;
   bool _hasShownDutiesReminder = false;
+  String? _lastWidgetSyncSignature;
 
   @override
   void initState() {
@@ -191,6 +192,22 @@ class _ParentDashboardState extends State<ParentDashboard> with SingleTickerProv
           _checkPendingDutiesReminder(tasks);
         }
       });
+    }
+
+    if (parent != null && !taskProvider.isLoading) {
+      final familyId = parent.familyId ?? parent.uid;
+      final dayMode = authProvider.dayMode;
+      final children = authProvider.children;
+      final syncSig =
+          "$familyId|$dayMode|${children.map((c) => '${c.uid}:${c.themeIndex}:${c.displayName}').join(',')}|${tasks.map((t) => '${t.id}:${t.getStatusForDate(todayStr).name}:${t.title}:${t.points}').join(',')}";
+      if (_lastWidgetSyncSignature != syncSig) {
+        _lastWidgetSyncSignature = syncSig;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            WidgetService.updateWidgetTasks(tasks, children, dayMode, familyId);
+          }
+        });
+      }
     }
 
     if (parent == null) {
@@ -473,6 +490,7 @@ class _ParentDashboardState extends State<ParentDashboard> with SingleTickerProv
     final langProvider = Provider.of<LanguageProvider>(context, listen: false);
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     final notificationService = Provider.of<NotificationService>(context, listen: false);
+    final isDark = Provider.of<ThemeProvider>(context, listen: false).isDarkMode;
     final t = langProvider.translate;
 
     final pointsController = TextEditingController();
@@ -483,8 +501,11 @@ class _ParentDashboardState extends State<ParentDashboard> with SingleTickerProv
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: isDark ? BorderSide(color: Colors.white.withOpacity(0.14)) : BorderSide.none,
+          ),
           scrollable: true,
           title: Row(
             children: [
@@ -588,6 +609,7 @@ class _ParentDashboardState extends State<ParentDashboard> with SingleTickerProv
 
   void _showCreateRewardDialog(BuildContext context, RewardsProvider rewardsProvider, String parentId, {RewardEntity? rewardToEdit}) {
     final langProvider = Provider.of<LanguageProvider>(context, listen: false);
+    final isDark = Provider.of<ThemeProvider>(context, listen: false).isDarkMode;
     final t = langProvider.translate;
 
     final titleController = TextEditingController(text: rewardToEdit?.title);
@@ -603,8 +625,11 @@ class _ParentDashboardState extends State<ParentDashboard> with SingleTickerProv
         return StatefulBuilder(
           builder: (context, setState) {
             return AlertDialog(
-              backgroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+              backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
+                side: isDark ? BorderSide(color: Colors.white.withOpacity(0.14)) : BorderSide.none,
+              ),
               title: Text(
                 rewardToEdit != null ? t('edit_reward_title') : t('create_reward_title'),
                 style: const TextStyle(fontWeight: FontWeight.bold),
@@ -794,6 +819,7 @@ class _ParentDashboardState extends State<ParentDashboard> with SingleTickerProv
 
   void _showRejectRequestDialog(BuildContext context, RewardsProvider rewardsProvider, String requestId) {
     final langProvider = Provider.of<LanguageProvider>(context, listen: false);
+    final isDark = Provider.of<ThemeProvider>(context, listen: false).isDarkMode;
     final t = langProvider.translate;
 
     final reasonController = TextEditingController();
@@ -803,8 +829,11 @@ class _ParentDashboardState extends State<ParentDashboard> with SingleTickerProv
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: isDark ? BorderSide(color: Colors.white.withOpacity(0.14)) : BorderSide.none,
+          ),
           title: Text(
             t('reject_reason_label'),
             style: const TextStyle(fontWeight: FontWeight.bold),
@@ -1334,25 +1363,31 @@ class _ParentDashboardState extends State<ParentDashboard> with SingleTickerProv
   void _showFamilyModeBottomSheet(BuildContext context, AuthProvider auth, String Function(String) t) {
     final currentMode = auth.rawDayMode;
     final langProvider = Provider.of<LanguageProvider>(context, listen: false);
+    final isDark = Provider.of<ThemeProvider>(context, listen: false).isDarkMode;
     final isSk = langProvider.languageCode == 'sk';
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.white,
+      useSafeArea: true,
+      backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (context) {
         return SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+            padding: EdgeInsets.fromLTRB(16, 20, 16, MediaQuery.of(context).padding.bottom + 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
                   isSk ? "Vybrať režim dňa rodiny" : "Select Family Day Mode",
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: AppColors.textDark),
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
+                    color: isDark ? Colors.white : AppColors.textDark,
+                  ),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 20),
@@ -3936,16 +3971,25 @@ class _ParentDashboardState extends State<ParentDashboard> with SingleTickerProv
     final parts = message.split(': ');
     final title = parts.isNotEmpty ? parts[0] : 'Upozornenie';
     final body = parts.length > 1 ? parts.sublist(1).join(': ') : message;
+    final isDark = Provider.of<ThemeProvider>(context, listen: false).isDarkMode;
+    final parent = Provider.of<AuthProvider>(context, listen: false).currentUser;
+    final accentColor = AppColors.getThemeColorByIndex(
+      parent?.themeIndex,
+      displayName: parent?.displayName,
+      avatarUrl: parent?.avatarUrl,
+    );
 
     showDialog(
       context: context,
       builder: (context) => Dialog(
+        backgroundColor: Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         child: Container(
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: isDark ? const Color(0xFF1E293B) : Colors.white,
             borderRadius: BorderRadius.circular(24),
+            border: isDark ? Border.all(color: Colors.white.withOpacity(0.14)) : null,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -3953,31 +3997,31 @@ class _ParentDashboardState extends State<ParentDashboard> with SingleTickerProv
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: AppColors.parentPrimary.withOpacity(0.1),
+                  color: accentColor.withOpacity(0.15),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.notifications_active_rounded,
-                  color: AppColors.parentPrimary,
+                  color: accentColor,
                   size: 40,
                 ),
               ),
               const SizedBox(height: 20),
               Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textDark,
+                  color: isDark ? Colors.white : AppColors.textDark,
                 ),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 12),
               Text(
                 body,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
-                  color: AppColors.textLight,
+                  color: isDark ? Colors.white70 : AppColors.textLight,
                   height: 1.4,
                 ),
                 textAlign: TextAlign.center,
@@ -3988,7 +4032,7 @@ class _ParentDashboardState extends State<ParentDashboard> with SingleTickerProv
                 child: ElevatedButton(
                   onPressed: () => Navigator.of(context).pop(),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.parentPrimary,
+                    backgroundColor: accentColor,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(
@@ -4031,6 +4075,7 @@ class _ParentDashboardState extends State<ParentDashboard> with SingleTickerProv
 
   void _showDutiesReminderDialog(int pendingCount) {
     final langProvider = Provider.of<LanguageProvider>(context, listen: false);
+    final isDark = Provider.of<ThemeProvider>(context, listen: false).isDarkMode;
     final isSk = langProvider.languageCode == 'sk';
 
     final title = isSk ? "Domáca výpomoc na schválenie 🧹" : "Household Help to Approve 🧹";
@@ -4043,12 +4088,14 @@ class _ParentDashboardState extends State<ParentDashboard> with SingleTickerProv
     showDialog(
       context: context,
       builder: (context) => Dialog(
+        backgroundColor: Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         child: Container(
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: isDark ? const Color(0xFF1E293B) : Colors.white,
             borderRadius: BorderRadius.circular(24),
+            border: isDark ? Border.all(color: Colors.white.withOpacity(0.14)) : null,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -4056,22 +4103,22 @@ class _ParentDashboardState extends State<ParentDashboard> with SingleTickerProv
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.orange.shade50,
+                  color: isDark ? Colors.orange.withOpacity(0.18) : Colors.orange.shade50,
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
                   Icons.assignment_late_rounded,
-                  color: Colors.orange.shade700,
+                  color: isDark ? Colors.orangeAccent : Colors.orange.shade700,
                   size: 40,
                 ),
               ),
               const SizedBox(height: 20),
               Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textDark,
+                  color: isDark ? Colors.white : AppColors.textDark,
                 ),
                 textAlign: TextAlign.center,
               ),
@@ -4422,14 +4469,14 @@ class _ParentDashboardState extends State<ParentDashboard> with SingleTickerProv
   String _getWeekdayName(DateTime date, String Function(String) t) {
     final daysSk = {1: 'Pondelok', 2: 'Utorok', 3: 'Streda', 4: 'Štvrtok', 5: 'Piatok', 6: 'Sobota', 7: 'Nedeľa'};
     final daysEn = {1: 'Monday', 2: 'Tuesday', 3: 'Wednesday', 4: 'Thursday', 5: 'Friday', 6: 'Saturday', 7: 'Sunday'};
-    final isSk = t('approve_btn') == 'Schváliť' || true;
+    final isSk = t('approve_btn') == 'Schváliť';
     return isSk ? (daysSk[date.weekday] ?? '') : (daysEn[date.weekday] ?? '');
   }
 
   String _formatDateMonthYear(DateTime date, String Function(String) t) {
     final monthsSk = ['Január', 'Február', 'Marec', 'Apríl', 'Máj', 'Jún', 'Júl', 'August', 'September', 'Október', 'November', 'December'];
     final monthsEn = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-    final isSk = t('approve_btn') == 'Schváliť' || true;
+    final isSk = t('approve_btn') == 'Schváliť';
     final monthName = isSk ? monthsSk[date.month - 1] : monthsEn[date.month - 1];
     return "$monthName ${date.year}";
   }
@@ -4437,13 +4484,17 @@ class _ParentDashboardState extends State<ParentDashboard> with SingleTickerProv
   void _showParentQrDialog(BuildContext context, UserEntity parentUser, String? familyCode) {
     final qrData = "${familyCode ?? ''}:${parentUser.loginCode ?? ''}";
     final isSk = Provider.of<LanguageProvider>(context, listen: false).languageCode == 'sk';
+    final isDark = Provider.of<ThemeProvider>(context, listen: false).isDarkMode;
 
     showDialog(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: isDark ? BorderSide(color: Colors.white.withOpacity(0.14)) : BorderSide.none,
+          ),
           title: Column(
             children: [
               AvatarWidget(avatarUrl: parentUser.avatarUrl, radius: 26),

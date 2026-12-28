@@ -186,10 +186,10 @@ class RewardsService {
           contributions: newContributions,
         );
         _mockRequests.add(request);
-        _mockRewards[rewardIdx] = reward.copyWith(contributions: {}) as RewardModel;
+        _mockRewards[rewardIdx] = RewardModel.fromEntity(reward.copyWith(contributions: {}));
         _requestsStreamController.add(List.from(_mockRequests));
       } else {
-        _mockRewards[rewardIdx] = reward.copyWith(contributions: newContributions) as RewardModel;
+        _mockRewards[rewardIdx] = RewardModel.fromEntity(reward.copyWith(contributions: newContributions));
       }
 
       _rewardsStreamController.add(List.from(_mockRewards));
@@ -295,10 +295,11 @@ class RewardsService {
       final idx = _mockRequests.indexWhere((r) => r.id == requestId);
       if (idx != -1) {
         final req = _mockRequests[idx];
-        _mockRequests[idx] = req.copyWith(
+        if (req.status != 'pending') return;
+        _mockRequests[idx] = RewardRequestModel.fromEntity(req.copyWith(
           status: 'approved',
           resolvedAt: DateTime.now(),
-        ) as RewardRequestModel;
+        ));
 
         if (childId != 'shared_group') {
           // Deduct child points in mock memory
@@ -311,27 +312,37 @@ class RewardsService {
     }
 
     try {
-      if (childId == 'shared_group') {
-        // Points were already deducted upon contribution, so just approve the request
-        await _firestore.collection('reward_requests').doc(requestId).update({
-          'status': 'approved',
-          'resolvedAt': Timestamp.now(),
-        });
-      } else {
-        final batch = _firestore.batch();
-        final requestRef = _firestore.collection('reward_requests').doc(requestId);
-        batch.update(requestRef, {
-          'status': 'approved',
-          'resolvedAt': Timestamp.now(),
-        });
+      final requestRef = _firestore.collection('reward_requests').doc(requestId);
+      await _firestore.runTransaction((transaction) async {
+        final requestSnapshot = await transaction.get(requestRef);
+        if (!requestSnapshot.exists) throw const DatabaseFailure("Request not found");
+        final reqData = requestSnapshot.data()!;
+        if (reqData['status'] != 'pending') return;
 
-        final userRef = _firestore.collection('users').doc(childId);
-        batch.update(userRef, {
-          'points': FieldValue.increment(-points),
-        });
+        if (childId == 'shared_group') {
+          // Points were already deducted upon contribution, so just approve the request
+          transaction.update(requestRef, {
+            'status': 'approved',
+            'resolvedAt': Timestamp.now(),
+          });
+        } else {
+          final userRef = _firestore.collection('users').doc(childId);
+          final userSnapshot = await transaction.get(userRef);
+          if (!userSnapshot.exists) throw const DatabaseFailure("Child user not found");
+          final currentPoints = (userSnapshot.data()?['points'] as num? ?? 0).toInt();
+          if (currentPoints < points) {
+            throw const DatabaseFailure("Nedostatok bodov");
+          }
 
-        await batch.commit();
-      }
+          transaction.update(requestRef, {
+            'status': 'approved',
+            'resolvedAt': Timestamp.now(),
+          });
+          transaction.update(userRef, {
+            'points': currentPoints - points,
+          });
+        }
+      });
     } catch (e) {
       throw DatabaseFailure("Failed to approve reward request: $e");
     }
@@ -343,11 +354,12 @@ class RewardsService {
       final idx = _mockRequests.indexWhere((r) => r.id == requestId);
       if (idx != -1) {
         final req = _mockRequests[idx];
-        _mockRequests[idx] = req.copyWith(
+        if (req.status != 'pending') return;
+        _mockRequests[idx] = RewardRequestModel.fromEntity(req.copyWith(
           status: 'rejected',
           resolvedAt: DateTime.now(),
           rejectionReason: reason,
-        ) as RewardRequestModel;
+        ));
 
         if (req.childId == 'shared_group' && req.contributions != null) {
           // Refund points to children in mock memory
@@ -367,6 +379,7 @@ class RewardsService {
         final requestSnapshot = await transaction.get(requestRef);
         if (!requestSnapshot.exists) throw const DatabaseFailure("Request not found");
         final requestData = requestSnapshot.data()!;
+        if (requestData['status'] != 'pending') return;
         final childId = requestData['childId'] as String? ?? '';
 
         transaction.update(requestRef, {

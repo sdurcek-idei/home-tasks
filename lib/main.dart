@@ -17,9 +17,7 @@ import 'core/services/widget_service.dart';
 import 'features/auth/data/datasources/auth_service.dart';
 import 'features/auth/data/repositories/auth_repository_impl.dart';
 import 'features/auth/presentation/providers/auth_provider.dart';
-import 'features/auth/presentation/screens/login_screen.dart';
 import 'features/auth/presentation/screens/family_login_screen.dart';
-import 'features/auth/presentation/screens/member_selection_screen.dart';
 
 import 'features/parent/presentation/screens/parent_dashboard.dart';
 import 'features/child/presentation/screens/child_dashboard.dart';
@@ -87,12 +85,8 @@ void main() async {
         await Firebase.initializeApp();
       }
     } catch (e) {
-      debugPrint("Firebase initialization failed. Falling back to local Mock Mode: $e");
+      debugPrint("Firebase initialization failed. Falling back to local Mock Mode for this session: $e");
       AppConfig.useMockData = true;
-      try {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setBool('use_mock_data', true);
-      } catch (_) {}
     }
   }
 

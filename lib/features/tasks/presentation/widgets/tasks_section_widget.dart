@@ -1764,6 +1764,7 @@ class _TasksSectionWidgetState extends State<TasksSectionWidget> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (modalContext) {
         return Consumer<AuthProvider>(
@@ -2066,7 +2067,7 @@ class _TasksSectionWidgetState extends State<TasksSectionWidget> {
                         style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    SizedBox(height: MediaQuery.of(modalContext).padding.bottom + 16),
                   ],
                 ),
               ),

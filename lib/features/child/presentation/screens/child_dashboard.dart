@@ -62,6 +62,7 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
   
   late ConfettiController _confettiController;
   Set<String>? _previouslyApprovedIds;
+  String? _lastWidgetSyncSignature;
 
   @override
   void initState() {
@@ -110,6 +111,7 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
   ) {
     final noteController = TextEditingController();
     final isSk = langProvider.languageCode == 'sk';
+    final isDark = Provider.of<ThemeProvider>(context, listen: false).isDarkMode;
     String? selectedPhotoUrl;
 
     showDialog(
@@ -119,8 +121,11 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
           builder: (context, setDialogState) {
             return AlertDialog(
               scrollable: true,
-              backgroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+                side: isDark ? BorderSide(color: Colors.white.withOpacity(0.14)) : BorderSide.none,
+              ),
               title: Row(
                 children: [
                   const Icon(Icons.cleaning_services_rounded, color: Colors.teal, size: 24),
@@ -128,7 +133,7 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
                   Expanded(
                     child: Text(
                       duty.title,
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: isDark ? Colors.white : AppColors.textDark),
                     ),
                   ),
                 ],
@@ -141,7 +146,7 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
                     isSk
                         ? "Odklikať vykonanú výpomoc a poslať rodičovi na schválenie (+${duty.points} b)."
                         : "Submit completed help for parent review (+${duty.points} pts).",
-                    style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
+                    style: TextStyle(fontSize: 13, color: isDark ? Colors.white70 : Colors.grey.shade700),
                   ),
                   const SizedBox(height: 16),
                   if (duty.requiresPhotoProof) ...[
@@ -333,6 +338,13 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
 
   void _showChangeAvatarDialog(BuildContext context, AuthProvider authProvider, String Function(String) t) {
     String selectedUrl = authProvider.currentUser?.avatarUrl ?? '';
+    final isDark = Provider.of<ThemeProvider>(context, listen: false).isDarkMode;
+    final kid = authProvider.currentUser;
+    final kidColor = AppColors.getThemeColorByIndex(
+      kid?.themeIndex,
+      displayName: kid?.displayName,
+      avatarUrl: kid?.avatarUrl,
+    );
     
     showDialog(
       context: context,
@@ -340,11 +352,14 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              backgroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+              backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
+                side: isDark ? BorderSide(color: Colors.white.withOpacity(0.14)) : BorderSide.none,
+              ),
               title: Text(
                 t('change_avatar_title'),
-                style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark),
+                style: TextStyle(fontWeight: FontWeight.bold, color: isDark ? Colors.white : AppColors.textDark),
               ),
               content: SingleChildScrollView(
                 child: Column(
@@ -373,7 +388,7 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
                       icon: const Icon(Icons.palette_rounded),
                       label: Text(t('avatar_customizer_btn')),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.childPrimary,
+                        backgroundColor: kidColor,
                         foregroundColor: Colors.white,
                         minimumSize: const Size(double.infinity, 48),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -400,7 +415,7 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
                     }
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.childPrimary,
+                    backgroundColor: kidColor,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
@@ -416,40 +431,50 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
 
   void _showThemeShopDialog(BuildContext context, AuthProvider authProvider, KidThemeData currentTheme) {
     final langProvider = Provider.of<LanguageProvider>(context, listen: false);
+    final isDark = Provider.of<ThemeProvider>(context, listen: false).isDarkMode;
+    final kid = authProvider.currentUser;
+    final kidColor = AppColors.getThemeColorByIndex(
+      kid?.themeIndex,
+      displayName: kid?.displayName,
+      avatarUrl: kid?.avatarUrl,
+    );
     final isSk = langProvider.languageCode == 'sk';
 
     showDialog(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: isDark ? BorderSide(color: Colors.white.withOpacity(0.14)) : BorderSide.none,
+          ),
           title: Row(
             children: [
               const Text("🎨 ", style: TextStyle(fontSize: 24)),
               Expanded(
                 child: Text(
                   isSk ? "Témy vzhľadu" : "App Themes",
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: isDark ? Colors.white : AppColors.textDark),
                 ),
               ),
               IconButton(
                 onPressed: () => Navigator.of(dialogContext).pop(),
-                icon: const Icon(Icons.close_rounded),
+                icon: Icon(Icons.close_rounded, color: isDark ? Colors.white70 : AppColors.textDark),
               ),
             ],
           ),
           content: Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.purple.shade50,
+              color: isDark ? kidColor.withOpacity(0.15) : kidColor.withOpacity(0.08),
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.purple.shade200),
+              border: Border.all(color: kidColor.withOpacity(0.3)),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.palette_rounded, size: 54, color: AppColors.parentPrimary),
+                Icon(Icons.palette_rounded, size: 54, color: kidColor),
                 const SizedBox(height: 12),
                 Text(
                   isSk ? "Čoskoro dostupné! 🎨" : "Coming Soon! 🎨",
@@ -593,6 +618,20 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
           } else {
             _previouslyApprovedIds = todayApprovedIds;
           }
+        }
+
+        // Keep Android Home Screen widget synced for child
+        final familyId = kid.familyId ?? kid.parentId ?? kid.uid;
+        final dayMode = authProvider.getDayModeForChild(kid.uid);
+        final syncSig =
+            "$familyId|$dayMode|${kid.uid}:${kid.themeIndex}|${taskProvider.tasks.map((t) => '${t.id}:${t.getStatusForDate(todayStr).name}:${t.title}:${t.points}').join(',')}";
+        if (_lastWidgetSyncSignature != syncSig) {
+          _lastWidgetSyncSignature = syncSig;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              WidgetService.updateWidgetTasks(taskProvider.tasks, [kid], dayMode, familyId);
+            }
+          });
         }
       }
     }
@@ -801,16 +840,19 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
     final parts = message.split(': ');
     final title = parts.isNotEmpty ? parts[0] : 'Upozornenie';
     final body = parts.length > 1 ? parts.sublist(1).join(': ') : message;
+    final isDark = Provider.of<ThemeProvider>(context, listen: false).isDarkMode;
 
     showDialog(
       context: context,
       builder: (context) => Dialog(
+        backgroundColor: Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         child: Container(
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: isDark ? const Color(0xFF1E293B) : Colors.white,
             borderRadius: BorderRadius.circular(24),
+            border: isDark ? Border.all(color: Colors.white.withOpacity(0.14)) : null,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -818,7 +860,7 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.orange.shade50,
+                  color: isDark ? Colors.orange.withOpacity(0.18) : Colors.orange.shade50,
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(Icons.star_rounded, color: Colors.orange, size: 48),
@@ -827,13 +869,13 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
               Text(
                 title,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20, color: AppColors.textDark),
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20, color: isDark ? Colors.white : AppColors.textDark),
               ),
               const SizedBox(height: 12),
               Text(
                 body,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 15, color: AppColors.textLight, height: 1.4),
+                style: TextStyle(fontSize: 15, color: isDark ? Colors.white70 : AppColors.textLight, height: 1.4),
               ),
               const SizedBox(height: 24),
               SizedBox(
@@ -1507,9 +1549,11 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
   }
 
   void _showStreakDialog(BuildContext context, AuthProvider authProvider, String Function(String) t) {
+    final isDark = Provider.of<ThemeProvider>(context, listen: false).isDarkMode;
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.white,
+      useSafeArea: true,
+      backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
       ),
@@ -1526,206 +1570,225 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
               {'id': 'dragon', 'name': t('streak_theme_dragon'), 'emoji': '🐉', 'cost': 250},
             ];
 
-            final activeEmoji = themes.firstWhere((t) => t['id'] == currentKid.activeStreakTheme)['emoji'] as String;
+            final activeEmoji = themes.firstWhere(
+              (t) => t['id'] == currentKid.activeStreakTheme,
+              orElse: () => themes.first,
+            )['emoji'] as String;
 
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 48,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color: Colors.grey[300],
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    t('streak_details_title'),
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textDark,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(16),
+            final kidColor = AppColors.getThemeColorByIndex(
+              currentKid.themeIndex,
+              displayName: currentKid.displayName,
+              avatarUrl: currentKid.avatarUrl,
+            );
+            final textColor = isDark ? Colors.white : AppColors.textDark;
+
+            return SafeArea(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(24, 16, 24, MediaQuery.of(context).padding.bottom + 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 48,
+                        height: 5,
                         decoration: BoxDecoration(
-                          color: AppColors.childPrimary.withOpacity(0.1),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Text(
-                          activeEmoji,
-                          style: const TextStyle(fontSize: 32),
+                          color: isDark ? Colors.white24 : Colors.grey[300],
+                          borderRadius: BorderRadius.circular(10),
                         ),
                       ),
-                      const SizedBox(width: 16),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            t('streak_current'),
-                            style: const TextStyle(color: Colors.grey, fontSize: 13),
-                          ),
-                          Text(
-                            "${currentKid.streakCount} ${t('streak_days')}",
-                            style: const TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.textDark,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-                  Text(
-                    t('streak_shop_title'),
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textDark,
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  Flexible(
-                    child: ListView.builder(
-                      shrinkWrap: true,
-                      itemCount: themes.length,
-                      itemBuilder: (context, index) {
-                        final theme = themes[index];
-                        final themeId = theme['id'] as String;
-                        final themeName = theme['name'] as String;
-                        final themeEmoji = theme['emoji'] as String;
-                        final cost = theme['cost'] as int;
-                        
-                        final isUnlocked = currentKid.unlockedStreakThemes.contains(themeId);
-                        final isActive = currentKid.activeStreakTheme == themeId;
-                        
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          padding: const EdgeInsets.all(12),
+                    const SizedBox(height: 16),
+                    Text(
+                      t('streak_details_title'),
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: textColor,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: isActive ? AppColors.childPrimary.withOpacity(0.05) : Colors.grey[50],
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: isActive ? AppColors.childPrimary : Colors.transparent,
-                              width: 1.5,
-                            ),
+                            color: kidColor.withOpacity(0.14),
+                            shape: BoxShape.circle,
                           ),
-                          child: Row(
-                            children: [
-                              Text(
-                                themeEmoji,
-                                style: const TextStyle(fontSize: 28),
+                          child: Text(
+                            activeEmoji,
+                            style: const TextStyle(fontSize: 32),
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              t('streak_current'),
+                              style: TextStyle(color: isDark ? Colors.white60 : Colors.grey, fontSize: 13),
+                            ),
+                            Text(
+                              "${currentKid.streakCount} ${t('streak_days')}",
+                              style: TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.bold,
+                                color: textColor,
                               ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      themeName,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 15,
-                                      ),
-                                    ),
-                                    if (!isUnlocked)
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                    Text(
+                      t('streak_shop_title'),
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: textColor,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Flexible(
+                      child: ListView.builder(
+                        shrinkWrap: true,
+                        itemCount: themes.length,
+                        itemBuilder: (context, index) {
+                          final theme = themes[index];
+                          final themeId = theme['id'] as String;
+                          final themeName = theme['name'] as String;
+                          final themeEmoji = theme['emoji'] as String;
+                          final cost = theme['cost'] as int;
+                          
+                          final isUnlocked = currentKid.unlockedStreakThemes.contains(themeId);
+                          final isActive = currentKid.activeStreakTheme == themeId;
+                          
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: isActive
+                                  ? kidColor.withOpacity(isDark ? 0.18 : 0.08)
+                                  : (isDark ? const Color(0xFF0F172A) : Colors.grey[50]),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: isActive
+                                    ? kidColor
+                                    : (isDark ? Colors.white.withOpacity(0.12) : Colors.transparent),
+                                width: 1.5,
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Text(
+                                  themeEmoji,
+                                  style: const TextStyle(fontSize: 28),
+                                ),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
                                       Text(
-                                        "$cost b",
+                                        themeName,
                                         style: TextStyle(
-                                          color: Colors.orange[700],
                                           fontWeight: FontWeight.bold,
-                                          fontSize: 13,
+                                          fontSize: 15,
+                                          color: textColor,
                                         ),
                                       ),
-                                  ],
+                                      if (!isUnlocked)
+                                        Text(
+                                          "$cost b",
+                                          style: TextStyle(
+                                            color: isDark ? Colors.amber.shade300 : Colors.orange[700],
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              if (isActive)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.childPrimary,
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Text(
-                                    t('streak_btn_active'),
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                )
-                              else if (isUnlocked)
-                                TextButton(
-                                  onPressed: () async {
-                                    try {
-                                      await Provider.of<TaskProvider>(context, listen: false)
-                                          .setActiveStreakTheme(currentKid.uid, themeId);
-                                      await authProvider.reloadCurrentUser();
-                                      setState(() {});
-                                    } catch (e) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(content: Text(e.toString())),
-                                      );
-                                    }
-                                  },
-                                  child: Text(
-                                    t('streak_btn_activate'),
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColors.childPrimary,
-                                    ),
-                                  ),
-                                )
-                              else
-                                ElevatedButton(
-                                  onPressed: currentKid.points < cost
-                                      ? null
-                                      : () {
-                                          _showUnlockThemeConfirmationDialog(
-                                            context,
-                                            currentKid,
-                                            themeName,
-                                            themeEmoji,
-                                            themeId,
-                                            cost,
-                                            t,
-                                            authProvider,
-                                            setState,
-                                          );
-                                        },
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.orange[700],
-                                    foregroundColor: Colors.white,
-                                    shape: RoundedRectangleBorder(
+                                if (isActive)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                    decoration: BoxDecoration(
+                                      color: kidColor,
                                       borderRadius: BorderRadius.circular(12),
                                     ),
+                                    child: Text(
+                                      t('streak_btn_active'),
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  )
+                                else if (isUnlocked)
+                                  TextButton(
+                                    onPressed: () async {
+                                      try {
+                                        await Provider.of<TaskProvider>(context, listen: false)
+                                            .setActiveStreakTheme(currentKid.uid, themeId);
+                                        await authProvider.reloadCurrentUser();
+                                        if (context.mounted) setState(() {});
+                                      } catch (e) {
+                                        if (context.mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(content: Text(e.toString())),
+                                          );
+                                        }
+                                      }
+                                    },
+                                    child: Text(
+                                      t('streak_btn_activate'),
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: kidColor,
+                                      ),
+                                    ),
+                                  )
+                                else
+                                  ElevatedButton(
+                                    onPressed: currentKid.points < cost
+                                        ? null
+                                        : () {
+                                            _showUnlockThemeConfirmationDialog(
+                                              context,
+                                              currentKid,
+                                              themeName,
+                                              themeEmoji,
+                                              themeId,
+                                              cost,
+                                              t,
+                                              authProvider,
+                                              setState,
+                                            );
+                                          },
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: kidColor,
+                                      foregroundColor: Colors.white,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      t('streak_btn_unlock'),
+                                      style: const TextStyle(fontWeight: FontWeight.bold),
+                                    ),
                                   ),
-                                  child: Text(
-                                    t('streak_btn_unlock'),
-                                    style: const TextStyle(fontWeight: FontWeight.bold),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        );
-                      },
+                              ],
+                            ),
+                          );
+                        },
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             );
           },

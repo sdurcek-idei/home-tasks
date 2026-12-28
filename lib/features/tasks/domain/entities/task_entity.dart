@@ -228,6 +228,7 @@ class TaskEntity {
       final statusStr = comp['status'] as String?;
       if (statusStr == 'approved') return TaskStatus.approved;
       if (statusStr == 'completed') return TaskStatus.completed;
+      if (statusStr == 'rejected') return TaskStatus.rejected;
       if (statusStr == 'pending') return TaskStatus.pending;
     }
     if (lastCompletedDate == dateString) {

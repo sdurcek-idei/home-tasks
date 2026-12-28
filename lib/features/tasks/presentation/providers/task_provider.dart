@@ -179,6 +179,14 @@ class TaskProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
+      TaskEntity? existing;
+      for (final t in _tasks) {
+        if (t.id == taskId) {
+          existing = t;
+          break;
+        }
+      }
+
       final task = TaskEntity(
         id: taskId,
         title: title,
@@ -203,6 +211,9 @@ class TaskProvider extends ChangeNotifier {
         proofImageUrl: proofImageUrl,
         lastCompletedDate: lastCompletedDate,
         lastApprovedDate: lastApprovedDate,
+        excludedDates: existing?.excludedDates ?? const [],
+        completions: existing?.completions ?? const {},
+        dutySubmissions: existing?.dutySubmissions ?? const [],
       );
 
       await _taskRepository.updateTask(task);

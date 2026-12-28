@@ -202,19 +202,19 @@ class DatabaseService {
           }
           completions[date] = dateComp;
 
-          _mockTasks[index] = task.copyWith(
+          _mockTasks[index] = TaskModel.fromEntity(task.copyWith(
             lastCompletedDate: status == TaskStatus.completed ? date : null,
             lastApprovedDate: null,
             completedAt: status == TaskStatus.completed ? DateTime.now() : null,
             proofImageUrl: proofImageUrl ?? task.proofImageUrl,
             completions: completions,
-          ) as TaskModel;
+          ));
         } else {
-          _mockTasks[index] = task.copyWith(
+          _mockTasks[index] = TaskModel.fromEntity(task.copyWith(
             status: status,
             completedAt: status == TaskStatus.completed ? DateTime.now() : task.completedAt,
             proofImageUrl: proofImageUrl ?? task.proofImageUrl,
-          ) as TaskModel;
+          ));
         }
         _tasksStreamController.add(List.from(_mockTasks));
       } else {
@@ -280,17 +280,17 @@ class DatabaseService {
           dateComp['approvedAt'] = DateTime.now().toIso8601String();
           completions[date] = dateComp;
 
-          _mockTasks[index] = task.copyWith(
+          _mockTasks[index] = TaskModel.fromEntity(task.copyWith(
             lastApprovedDate: date,
             approvedAt: DateTime.now(),
             proofImageUrl: task.lastCompletedDate == date ? null : task.proofImageUrl,
             completions: completions,
-          ) as TaskModel;
+          ));
         } else {
-          _mockTasks[index] = task.copyWith(
+          _mockTasks[index] = TaskModel.fromEntity(task.copyWith(
             status: TaskStatus.approved,
             approvedAt: DateTime.now(),
-          ) as TaskModel;
+          ));
         }
         
         // Update points in user service
@@ -306,77 +306,71 @@ class DatabaseService {
 
     try {
       final taskRef = _firestore.collection('tasks').doc(taskId);
-      final taskDoc = await taskRef.get();
-      if (!taskDoc.exists) {
-        throw const DatabaseFailure("Task not found");
-      }
-      final task = TaskModel.fromMap(taskDoc.data()!, taskDoc.id);
-
-      final batch = _firestore.batch();
-      
-      // 1. Approve task
-      if (task.scheduleType != 'oneTime') {
-        final completions = Map<String, dynamic>.from(task.completions);
-        final dateComp = Map<String, dynamic>.from(completions[date] ?? {});
-        dateComp['status'] = TaskStatus.approved.name;
-        dateComp['approvedAt'] = DateTime.now().toIso8601String();
-        completions[date] = dateComp;
-
-        final updates = <String, Object?>{
-          'completions': completions,
-          'lastApprovedDate': date,
-          'approvedAt': Timestamp.now(),
-        };
-        if (task.lastCompletedDate == date) {
-          updates['proofImageUrl'] = FieldValue.delete();
-        }
-        batch.update(taskRef, updates);
-      } else {
-        batch.update(taskRef, {
-          'status': TaskStatus.approved.name,
-          'approvedAt': Timestamp.now(),
-        });
-      }
-      
-      // 2. Increment child points
       final userRef = _firestore.collection('users').doc(childId);
-      batch.update(userRef, {
-        'points': FieldValue.increment(points),
-      });
 
-      // 3. Update child streak
-      final userDoc = await userRef.get();
-      if (userDoc.exists) {
-        final userData = userDoc.data()!;
-        final lastStreakDate = userData['lastStreakCompletedDate'] as String? ?? '';
-        final currentStreak = (userData['streakCount'] as num? ?? 0).toInt();
-        
-        final todayStr = getTodayDateString();
-        
-        // Calculate yesterday's date string
-        final today = DateTime.now();
-        final yesterday = today.subtract(const Duration(days: 1));
-        final yesterdayStr = "${yesterday.year}-${yesterday.month.toString().padLeft(2, '0')}-${yesterday.day.toString().padLeft(2, '0')}";
-        
-        int newStreak = currentStreak;
-        String newStreakDate = lastStreakDate;
-        
-        if (lastStreakDate != todayStr) {
-          if (lastStreakDate == yesterdayStr) {
-            newStreak = currentStreak + 1;
-          } else {
-            newStreak = 1;
+      await _firestore.runTransaction((transaction) async {
+        final taskDoc = await transaction.get(taskRef);
+        if (!taskDoc.exists) {
+          throw const DatabaseFailure("Task not found");
+        }
+        final task = TaskModel.fromMap(taskDoc.data()!, taskDoc.id);
+
+        // Guard against double-approval
+        if (task.getStatusForDate(date) == TaskStatus.approved) {
+          return;
+        }
+
+        final userDoc = await transaction.get(userRef);
+
+        // 1. Approve task
+        if (task.scheduleType != 'oneTime') {
+          final completions = Map<String, dynamic>.from(task.completions);
+          final dateComp = Map<String, dynamic>.from(completions[date] ?? {});
+          dateComp['status'] = TaskStatus.approved.name;
+          dateComp['approvedAt'] = DateTime.now().toIso8601String();
+          completions[date] = dateComp;
+
+          final updates = <String, Object?>{
+            'completions': completions,
+            'lastApprovedDate': date,
+            'approvedAt': Timestamp.now(),
+          };
+          if (task.lastCompletedDate == date) {
+            updates['proofImageUrl'] = FieldValue.delete();
           }
-          newStreakDate = todayStr;
-          
-          batch.update(userRef, {
-            'streakCount': newStreak,
-            'lastStreakCompletedDate': newStreakDate,
+          transaction.update(taskRef, updates);
+        } else {
+          transaction.update(taskRef, {
+            'status': TaskStatus.approved.name,
+            'approvedAt': Timestamp.now(),
           });
         }
-      }
-      
-      await batch.commit();
+
+        // 2. Increment child points & update streak atomically
+        if (userDoc.exists) {
+          final userData = userDoc.data()!;
+          final currentPoints = (userData['points'] as num? ?? 0).toInt();
+          final lastStreakDate = userData['lastStreakCompletedDate'] as String? ?? '';
+          final currentStreak = (userData['streakCount'] as num? ?? 0).toInt();
+
+          final todayStr = getTodayDateString();
+          final today = DateTime.now();
+          final yesterday = today.subtract(const Duration(days: 1));
+          final yesterdayStr =
+              "${yesterday.year}-${yesterday.month.toString().padLeft(2, '0')}-${yesterday.day.toString().padLeft(2, '0')}";
+
+          final userUpdates = <String, Object?>{
+            'points': currentPoints + points,
+          };
+
+          if (lastStreakDate != todayStr) {
+            userUpdates['streakCount'] = lastStreakDate == yesterdayStr ? currentStreak + 1 : 1;
+            userUpdates['lastStreakCompletedDate'] = todayStr;
+          }
+
+          transaction.update(userRef, userUpdates);
+        }
+      });
     } catch (e) {
       throw DatabaseFailure("Failed to approve task: $e");
     }
@@ -443,9 +437,9 @@ class DatabaseService {
           dateComp['subTasks'] = updatedSubTasks.map((e) => e.toMap()).toList();
           completions[date] = dateComp;
 
-          _mockTasks[index] = task.copyWith(
+          _mockTasks[index] = TaskModel.fromEntity(task.copyWith(
             completions: completions,
-          ) as TaskModel;
+          ));
         } else {
           final updatedSubTasks = task.subTasks.map((sub) {
             if (sub.id == subTaskId) {
@@ -453,7 +447,7 @@ class DatabaseService {
             }
             return sub;
           }).toList();
-          _mockTasks[index] = task.copyWith(subTasks: updatedSubTasks) as TaskModel;
+          _mockTasks[index] = TaskModel.fromEntity(task.copyWith(subTasks: updatedSubTasks));
         }
         _tasksStreamController.add(List.from(_mockTasks));
       } else {
@@ -535,10 +529,10 @@ class DatabaseService {
           }
         }
 
-        _mockTasks[index] = task.copyWith(
+        _mockTasks[index] = TaskModel.fromEntity(task.copyWith(
           dutySubmissions: currentSubmissions,
           lastApprovedDate: approved ? dateStr : task.lastApprovedDate,
-        ) as TaskModel;
+        ));
 
         if (approved && targetChildId.isNotEmpty && targetChildId != 'all') {
           AuthService.mockUpdateChildPoints(targetChildId, points);
@@ -552,44 +546,48 @@ class DatabaseService {
 
     try {
       final taskRef = _firestore.collection('tasks').doc(taskId);
-      final doc = await taskRef.get();
-      if (!doc.exists) throw const DatabaseFailure("Task not found");
-      final task = TaskModel.fromMap(doc.data()!, doc.id);
+      await _firestore.runTransaction((transaction) async {
+        final doc = await transaction.get(taskRef);
+        if (!doc.exists) throw const DatabaseFailure("Task not found");
+        final task = TaskModel.fromMap(doc.data()!, doc.id);
 
-      final currentSubmissions = List<DutySubmission>.from(task.dutySubmissions);
-      final subIndex = currentSubmissions.indexWhere((s) => s.id == submissionId);
+        final currentSubmissions = List<DutySubmission>.from(task.dutySubmissions);
+        final subIndex = currentSubmissions.indexWhere((s) => s.id == submissionId);
+        if (subIndex == -1) return;
 
-      String targetChildId = '';
-      int points = task.points;
-      String dateStr = task.lastCompletedDate ?? getTodayDateString();
-
-      if (subIndex != -1) {
         final sub = currentSubmissions[subIndex];
-        targetChildId = sub.childId;
-        points = sub.points;
-        dateStr = sub.date;
+        // Guard against double-evaluation
+        if (sub.status != 'pending') return;
+
+        final targetChildId = sub.childId;
+        final points = sub.points;
+        final dateStr = sub.date;
 
         currentSubmissions[subIndex] = sub.copyWith(
           status: approved ? 'approved' : 'rejected',
           approvedAt: DateTime.now(),
         );
-      }
 
-      final batch = _firestore.batch();
-      batch.update(taskRef, {
-        'dutySubmissions': currentSubmissions.map((s) => s.toMap()).toList(),
-        'lastApprovedDate': approved ? dateStr : task.lastApprovedDate,
-        'approvedAt': Timestamp.now(),
-      });
+        DocumentSnapshot<Map<String, dynamic>>? userDoc;
+        DocumentReference<Map<String, dynamic>>? userRef;
+        if (approved && targetChildId.isNotEmpty && targetChildId != 'all') {
+          userRef = _firestore.collection('users').doc(targetChildId);
+          userDoc = await transaction.get(userRef);
+        }
 
-      if (approved && targetChildId.isNotEmpty && targetChildId != 'all') {
-        final userRef = _firestore.collection('users').doc(targetChildId);
-        batch.update(userRef, {
-          'points': FieldValue.increment(points),
+        transaction.update(taskRef, {
+          'dutySubmissions': currentSubmissions.map((s) => s.toMap()).toList(),
+          'lastApprovedDate': approved ? dateStr : task.lastApprovedDate,
+          'approvedAt': Timestamp.now(),
         });
-      }
 
-      await batch.commit();
+        if (approved && userRef != null && userDoc != null && userDoc.exists) {
+          final currentPoints = (userDoc.data()?['points'] as num? ?? 0).toInt();
+          transaction.update(userRef, {
+            'points': currentPoints + points,
+          });
+        }
+      });
     } catch (e) {
       throw DatabaseFailure("Failed to evaluate duty submission: $e");
     }
@@ -639,11 +637,11 @@ class DatabaseService {
           if (proofImageUrl != null && proofImageUrl.isNotEmpty) 'proofImageUrl': proofImageUrl,
         };
 
-        _mockTasks[index] = task.copyWith(
+        _mockTasks[index] = TaskModel.fromEntity(task.copyWith(
           lastCompletedDate: date,
           completions: completions,
           dutySubmissions: updatedSubmissions,
-        ) as TaskModel;
+        ));
 
         _tasksStreamController.add(List.from(_mockTasks));
       } else {
@@ -821,10 +819,10 @@ class DatabaseService {
         dateComp['penalizedAt'] = DateTime.now().toIso8601String();
         completions[date] = dateComp;
 
-        _mockTasks[index] = task.copyWith(
+        _mockTasks[index] = TaskModel.fromEntity(task.copyWith(
           status: task.scheduleType == 'oneTime' ? TaskStatus.rejected : task.status,
           completions: completions,
-        ) as TaskModel;
+        ));
 
         // Deduct points from child
         AuthService.mockUpdateChildPoints(childId, -pointsToDeduct);

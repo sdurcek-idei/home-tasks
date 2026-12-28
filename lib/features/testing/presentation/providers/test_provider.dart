@@ -469,7 +469,9 @@ class TestProvider extends ChangeNotifier {
       }
 
       // Calculate score percentage
-      final scorePercentage = ((correctCount / answeredQuestions.length) * 100).round();
+      final scorePercentage = answeredQuestions.isEmpty
+          ? 0
+          : ((correctCount / answeredQuestions.length) * 100).round();
       
       // Reward logic: 10 points per correct answer
       final pointsEarned = correctCount * 10;

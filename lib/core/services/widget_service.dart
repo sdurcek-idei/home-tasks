@@ -80,247 +80,310 @@ String _getFormattedDueDateMap(Map<String, dynamic> tData) {
 @pragma('vm:entry-point')
 Future<void> backgroundCallback(Uri? uri) async {
   if (kIsWeb) return;
-  if (uri?.host == 'completeTask' || uri?.host == 'approveTask') {
-    final taskId = uri?.queryParameters['id'];
-    if (taskId != null) {
+  if (uri?.host != 'completeTask' && uri?.host != 'approveTask') return;
+  final taskId = uri?.queryParameters['id'];
+  if (taskId == null || taskId.isEmpty) return;
+
+  try {
+    if (Firebase.apps.isEmpty) {
       await Firebase.initializeApp();
-      final firestore = FirebaseFirestore.instance;
-      
-      final docRef = firestore.collection('tasks').doc(taskId);
-      final doc = await docRef.get();
-      if (doc.exists) {
-        final data = doc.data()!;
-        final scheduleType = data['scheduleType'] as String? ?? 'oneTime';
-        final taskType = data['taskType'] as String? ?? 'chore';
-        final assignedTo = data['assignedTo'] as String?;
-        final points = (data['points'] as num? ?? 0).toInt();
-        
-        final todayStr = "${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}-${DateTime.now().day.toString().padLeft(2, '0')}";
-        
-        if (uri?.host == 'approveTask') {
-          // Parent approved the task/duty directly from the widget
-          final batch = firestore.batch();
-          
-          if (scheduleType != 'oneTime') {
-            final lastComp = (data['lastCompletedDate'] as String?) ?? todayStr;
-            batch.update(docRef, {
-              'lastApprovedDate': lastComp,
-              'approvedAt': FieldValue.serverTimestamp(),
-            });
-          } else {
-            batch.update(docRef, {
-              'status': 'approved',
-              'approvedAt': FieldValue.serverTimestamp(),
-            });
-          }
-          
-          if (assignedTo != null) {
-            final userRef = firestore.collection('users').doc(assignedTo);
-            batch.update(userRef, {
-              'points': FieldValue.increment(points),
-            });
-          }
-          
-          await batch.commit();
+    }
+    final firestore = FirebaseFirestore.instance;
+    final now = DateTime.now();
+    final todayStr = "${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}";
+
+    final docRef = firestore.collection('tasks').doc(taskId);
+    final doc = await docRef.get();
+    if (!doc.exists) return;
+
+    final data = doc.data()!;
+    final scheduleType = data['scheduleType'] as String? ?? 'oneTime';
+    final taskType = data['taskType'] as String? ?? 'chore';
+    final assignedTo = data['assignedTo'] as String?;
+    final points = (data['points'] as num? ?? 0).toInt();
+
+    if (uri?.host == 'approveTask') {
+      // Parent approved the task/duty directly from the widget (transactional to prevent double-award)
+      await firestore.runTransaction((transaction) async {
+        final freshDoc = await transaction.get(docRef);
+        if (!freshDoc.exists) return;
+        final freshData = freshDoc.data()!;
+        final freshCompletions = Map<String, dynamic>.from(freshData['completions'] as Map? ?? {});
+        final todayComp = freshCompletions[todayStr];
+        final todayCompStatus = todayComp is Map ? todayComp['status'] as String? : todayComp as String?;
+
+        bool alreadyApproved = false;
+        if (scheduleType != 'oneTime') {
+          alreadyApproved = todayCompStatus == 'approved' ||
+              freshData['lastApprovedDate'] == todayStr;
         } else {
-          // Toggle child task completion status
-          bool isCurrentCompleted = false;
-          if (scheduleType != 'oneTime') {
-            final lastCompletedDate = data['lastCompletedDate'] as String?;
-            isCurrentCompleted = lastCompletedDate == todayStr;
-          } else {
-            final status = data['status'] as String? ?? 'pending';
-            isCurrentCompleted = status == 'completed' || status == 'approved';
-          }
-          
-          final updates = <String, dynamic>{};
-
-          if (isCurrentCompleted) {
-            // Toggle back to pending
-            if (scheduleType != 'oneTime') {
-              updates['lastCompletedDate'] = null;
-              updates['lastApprovedDate'] = null;
-              updates['completedAt'] = null;
-            } else {
-              updates['status'] = 'pending';
-              updates['completedAt'] = null;
-            }
-            
-            if (taskType == 'duty' && assignedTo != null) {
-              final userRef = firestore.collection('users').doc(assignedTo);
-              await firestore.runTransaction((transaction) async {
-                final userDoc = await transaction.get(userRef);
-                if (userDoc.exists) {
-                  final currentPoints = (userDoc.data()?['points'] as num? ?? 0).toInt();
-                  transaction.update(userRef, {'points': currentPoints - points});
-                }
-              });
-            }
-          } else {
-            // Toggle to completed
-            if (taskType == 'chore') {
-              if (scheduleType != 'oneTime') {
-                updates['lastCompletedDate'] = todayStr;
-                updates['lastApprovedDate'] = null;
-                updates['completedAt'] = FieldValue.serverTimestamp();
-              } else {
-                updates['status'] = 'completed';
-                updates['completedAt'] = FieldValue.serverTimestamp();
-              }
-            } else if (taskType == 'duty') {
-              if (scheduleType != 'oneTime') {
-                updates['lastCompletedDate'] = todayStr;
-                updates['lastApprovedDate'] = todayStr;
-                updates['completedAt'] = FieldValue.serverTimestamp();
-              } else {
-                updates['status'] = 'approved';
-                updates['completedAt'] = FieldValue.serverTimestamp();
-              }
-              
-              if (assignedTo != null) {
-                final userRef = firestore.collection('users').doc(assignedTo);
-                await firestore.runTransaction((transaction) async {
-                  final userDoc = await transaction.get(userRef);
-                  if (userDoc.exists) {
-                    final currentPoints = (userDoc.data()?['points'] as num? ?? 0).toInt();
-                    transaction.update(userRef, {'points': currentPoints + points});
-                  }
-                });
-              }
-            }
-          }
-          await docRef.update(updates);
+          alreadyApproved = freshData['status'] == 'approved';
         }
-        
-        // Background sync to update the widget preference data
-        final familyId = await HomeWidget.getWidgetData<String>('family_id');
-        if (familyId != null) {
-          final tasksQuery = await firestore
-              .collection('tasks')
-              .where('familyId', isEqualTo: familyId)
-              .get();
-              
-          final usersQuery = await firestore
-              .collection('users')
-              .where('familyId', isEqualTo: familyId)
-              .get();
+        if (alreadyApproved) return;
 
-          final List<Map<String, dynamic>> widgetTasksList = [];
-          
-          for (var doc in tasksQuery.docs) {
-            final tData = doc.data();
-            final tId = doc.id;
-            final tType = tData['taskType'] as String? ?? 'chore';
-            final tTitle = tData['title'] as String? ?? '';
-            final tPoints = (tData['points'] as num? ?? 0).toInt();
-            final tAssignedTo = tData['assignedTo'] as String? ?? '';
-            final tScheduleType = tData['scheduleType'] as String? ?? 'oneTime';
-            
-            bool isActive = false;
-            final now = DateTime.now();
-            final weekday = now.weekday;
-            if (tScheduleType == 'everyday') {
-              isActive = true;
-            } else if (tScheduleType == 'schoolDay') {
-              isActive = weekday >= 1 && weekday <= 5;
-            } else if (tScheduleType == 'vacation') {
-              isActive = weekday == 6 || weekday == 7;
-            } else if (tScheduleType == 'specificDays') {
-              final scheduleDays = List<int>.from(tData['scheduleDays'] as List<dynamic>? ?? []);
-              isActive = scheduleDays.contains(weekday);
-            } else if (tScheduleType == 'oneTime') {
-              final dateStr = tData['date'] as String? ?? '';
-              isActive = dateStr == todayStr;
-            }
+        if (scheduleType != 'oneTime') {
+          final lastComp = (freshData['lastCompletedDate'] as String?) ?? todayStr;
+          transaction.update(docRef, {
+            'lastCompletedDate': lastComp,
+            'lastApprovedDate': lastComp,
+            'completions.$todayStr.status': 'approved',
+            'completions.$todayStr.approvedAt': FieldValue.serverTimestamp(),
+            'approvedAt': FieldValue.serverTimestamp(),
+          });
+        } else {
+          transaction.update(docRef, {
+            'status': 'approved',
+            'approvedAt': FieldValue.serverTimestamp(),
+          });
+        }
 
-            if (isActive) {
-              final childDoc = usersQuery.docs.firstWhere(
-                (u) => u.id == tAssignedTo,
-                orElse: () => usersQuery.docs.first,
-              );
-              final childName = childDoc.data()['displayName'] as String? ?? 'N/A';
-              
-              String status = 'pending';
-              if (tScheduleType != 'oneTime') {
-                final lastComp = tData['lastCompletedDate'] as String?;
-                final lastAppr = tData['lastApprovedDate'] as String?;
-                if (lastComp == todayStr) {
-                  status = lastAppr == todayStr ? 'approved' : 'completed';
-                }
-              } else {
-                status = tData['status'] as String? ?? 'pending';
-              }
+        if (assignedTo != null && assignedTo.isNotEmpty) {
+          final userRef = firestore.collection('users').doc(assignedTo);
+          final userDoc = await transaction.get(userRef);
+          if (userDoc.exists) {
+            final currentPoints = (userDoc.data()?['points'] as num? ?? 0).toInt();
+            transaction.update(userRef, {'points': currentPoints + points});
+          }
+        }
+      });
+    } else {
+      // Toggle child task completion status (transactional for duty points)
+      await firestore.runTransaction((transaction) async {
+        final freshDoc = await transaction.get(docRef);
+        if (!freshDoc.exists) return;
+        final freshData = freshDoc.data()!;
+        final freshCompletions = Map<String, dynamic>.from(freshData['completions'] as Map? ?? {});
+        final todayComp = freshCompletions[todayStr];
+        final compStatus = todayComp is Map ? todayComp['status'] as String? : todayComp as String?;
 
-              // Update the tapped task status
-              var finalStatus = status;
-              if (tId == taskId) {
-                if (uri?.host == 'approveTask') {
-                  finalStatus = 'approved';
-                } else {
-                  finalStatus = (status == 'completed' || status == 'approved') ? 'pending' : (tType == 'duty' ? 'approved' : 'completed');
-                }
-              }
+        bool isCurrentCompleted = false;
+        bool wasApproved = false;
+        if (scheduleType != 'oneTime') {
+          final lastCompletedDate = freshData['lastCompletedDate'] as String?;
+          final lastApprovedDate = freshData['lastApprovedDate'] as String?;
+          isCurrentCompleted = compStatus == 'completed' ||
+              compStatus == 'approved' ||
+              lastCompletedDate == todayStr;
+          wasApproved = compStatus == 'approved' || lastApprovedDate == todayStr;
+        } else {
+          final status = freshData['status'] as String? ?? 'pending';
+          isCurrentCompleted = status == 'completed' || status == 'approved';
+          wasApproved = status == 'approved';
+        }
 
-              // Filter out tasks approved on a previous day (shown max 1 day = today)
-              if (finalStatus == 'approved') {
-                bool isApprovedToday = false;
-                final lastAppr = tData['lastApprovedDate'] as String?;
-                if (lastAppr == todayStr) {
-                  isApprovedToday = true;
-                } else {
-                  final approvedAtVal = tData['approvedAt'];
-                  DateTime? approvedAt;
-                  if (approvedAtVal is Timestamp) approvedAt = approvedAtVal.toDate();
-                  else if (approvedAtVal is String) approvedAt = DateTime.tryParse(approvedAtVal);
+        // Do not allow child to un-approve an already parent-approved chore from widget
+        if (isCurrentCompleted && wasApproved && taskType == 'chore') {
+          return;
+        }
 
-                  if (approvedAt != null) {
-                    final appDateStr = "${approvedAt.year}-${approvedAt.month.toString().padLeft(2, '0')}-${approvedAt.day.toString().padLeft(2, '0')}";
-                    if (appDateStr == todayStr) isApprovedToday = true;
-                  } else {
-                    final dateStr = tData['date'] as String? ?? '';
-                    if (dateStr == todayStr) isApprovedToday = true;
-                    if (tId == taskId && uri?.host == 'approveTask') isApprovedToday = true;
-                  }
-                }
-                if (!isApprovedToday) continue;
-              }
+        final updates = <String, dynamic>{};
 
-              final priorityVal = tData['priority'] as String? ?? 'medium';
-              String priorityText = '';
-              if (tType == 'chore') {
-                if (priorityVal == 'high') priorityText = 'Vysoká';
-                else if (priorityVal == 'medium') priorityText = 'Stredná';
-                else priorityText = 'Nízka';
-              }
+        if (isCurrentCompleted) {
+          if (scheduleType != 'oneTime') {
+            updates['lastCompletedDate'] = null;
+            updates['lastApprovedDate'] = null;
+            updates['completedAt'] = null;
+            updates['completions.$todayStr'] = FieldValue.delete();
+          } else {
+            updates['status'] = 'pending';
+            updates['completedAt'] = null;
+          }
 
-              final tIconKey = tData['iconKey'] as String? ?? '';
-              widgetTasksList.add({
-                'id': tId,
-                'title': tTitle,
-                'points': tPoints,
-                'childName': childName,
-                'status': finalStatus,
-                'type': tType,
-                'dueDate': _getFormattedDueDateMap(tData),
-                'priority': priorityVal,
-                'priorityText': priorityText,
-                'iconKey': tIconKey,
-              });
+          if (taskType == 'duty' && wasApproved && assignedTo != null && assignedTo.isNotEmpty) {
+            final userRef = firestore.collection('users').doc(assignedTo);
+            final userDoc = await transaction.get(userRef);
+            if (userDoc.exists) {
+              final currentPoints = (userDoc.data()?['points'] as num? ?? 0).toInt();
+              final nextPoints = (currentPoints - points) < 0 ? 0 : (currentPoints - points);
+              transaction.update(userRef, {'points': nextPoints});
             }
           }
-          
-          await HomeWidget.saveWidgetData<String>('widget_tasks_json', jsonEncode(widgetTasksList));
-          await HomeWidget.updateWidget(
-            name: 'TodoWidgetProvider',
-            androidName: 'TodoWidgetProvider',
-          );
-          await HomeWidget.updateWidget(
-            name: 'ParentWidgetProvider',
-            androidName: 'ParentWidgetProvider',
-          );
+        } else {
+          if (taskType == 'chore') {
+            if (scheduleType != 'oneTime') {
+              updates['lastCompletedDate'] = todayStr;
+              updates['lastApprovedDate'] = null;
+              updates['completions.$todayStr.status'] = 'completed';
+              updates['completions.$todayStr.completedAt'] = FieldValue.serverTimestamp();
+              updates['completedAt'] = FieldValue.serverTimestamp();
+            } else {
+              updates['status'] = 'completed';
+              updates['completedAt'] = FieldValue.serverTimestamp();
+            }
+          } else if (taskType == 'duty') {
+            if (scheduleType != 'oneTime') {
+              updates['lastCompletedDate'] = todayStr;
+              updates['lastApprovedDate'] = todayStr;
+              updates['completions.$todayStr.status'] = 'approved';
+              updates['completions.$todayStr.completedAt'] = FieldValue.serverTimestamp();
+              updates['completions.$todayStr.approvedAt'] = FieldValue.serverTimestamp();
+              updates['completedAt'] = FieldValue.serverTimestamp();
+            } else {
+              updates['status'] = 'approved';
+              updates['completedAt'] = FieldValue.serverTimestamp();
+            }
+
+            if (assignedTo != null && assignedTo.isNotEmpty) {
+              final userRef = firestore.collection('users').doc(assignedTo);
+              final userDoc = await transaction.get(userRef);
+              if (userDoc.exists) {
+                final currentPoints = (userDoc.data()?['points'] as num? ?? 0).toInt();
+                transaction.update(userRef, {'points': currentPoints + points});
+              }
+            }
+          }
+        }
+        transaction.update(docRef, updates);
+      });
+    }
+
+    // Background sync to update the widget preference data
+    final familyId = await HomeWidget.getWidgetData<String>('family_id');
+    final savedDayMode = await HomeWidget.getWidgetData<String>('day_mode') ?? 'schoolDay';
+    if (familyId == null || familyId.isEmpty) return;
+
+    final tasksQuery = await firestore
+        .collection('tasks')
+        .where('familyId', isEqualTo: familyId)
+        .get();
+
+    final usersQuery = await firestore
+        .collection('users')
+        .where('familyId', isEqualTo: familyId)
+        .get();
+
+    final Map<String, Map<String, dynamic>> usersById = {
+      for (final u in usersQuery.docs) u.id: u.data(),
+    };
+
+    final List<Map<String, dynamic>> widgetTasksList = [];
+
+    for (final tDoc in tasksQuery.docs) {
+      final tData = tDoc.data();
+      final tId = tDoc.id;
+      final tType = tData['taskType'] as String? ?? 'chore';
+      final tTitle = tData['title'] as String? ?? '';
+      final tPoints = (tData['points'] as num? ?? 0).toInt();
+      final tAssignedTo = tData['assignedTo'] as String? ?? '';
+      final tScheduleType = tData['scheduleType'] as String? ?? 'oneTime';
+      final excludedDates = List<String>.from(tData['excludedDates'] as List<dynamic>? ?? []);
+      if (excludedDates.contains(todayStr)) continue;
+
+      bool isActive = false;
+      final weekday = now.weekday;
+      if (tScheduleType == 'everyday') {
+        isActive = true;
+      } else if (tScheduleType == 'schoolDay') {
+        isActive = savedDayMode == 'schoolDay' || (savedDayMode != 'vacation' && savedDayMode != 'sick' && weekday >= 1 && weekday <= 5);
+      } else if (tScheduleType == 'vacation') {
+        isActive = savedDayMode == 'vacation';
+      } else if (tScheduleType == 'sick') {
+        isActive = savedDayMode == 'sick';
+      } else if (tScheduleType == 'specificDays') {
+        final scheduleDays = List<int>.from(tData['scheduleDays'] as List<dynamic>? ?? []);
+        isActive = scheduleDays.contains(weekday);
+      } else if (tScheduleType == 'oneTime') {
+        final dueDateVal = tData['dueDate'] ?? tData['date'];
+        DateTime? due;
+        if (dueDateVal is Timestamp) {
+          due = dueDateVal.toDate();
+        } else if (dueDateVal is String) {
+          due = DateTime.tryParse(dueDateVal);
+        }
+        if (due != null) {
+          final dueStr = "${due.year}-${due.month.toString().padLeft(2, '0')}-${due.day.toString().padLeft(2, '0')}";
+          isActive = dueStr == todayStr;
         }
       }
+
+      if (!isActive) continue;
+
+      final childData = usersById[tAssignedTo];
+      final childName = childData?['displayName'] as String? ?? 'N/A';
+      final childAvatar = childData?['avatarUrl'] as String?;
+      final childThemeIndex = (childData?['themeIndex'] as num?)?.toInt() ??
+          AppColors.getDefaultThemeIndexForName(childName, childAvatar);
+
+      final completions = Map<String, dynamic>.from(tData['completions'] as Map? ?? {});
+      final todayComp = completions[todayStr];
+      final todayCompStatus = todayComp is Map ? todayComp['status'] as String? : todayComp as String?;
+      String finalStatus = 'pending';
+      if (tScheduleType == 'oneTime') {
+        finalStatus = tData['status'] as String? ?? 'pending';
+      } else if (todayCompStatus != null) {
+        finalStatus = todayCompStatus;
+      } else {
+        final lastComp = tData['lastCompletedDate'] as String?;
+        final lastAppr = tData['lastApprovedDate'] as String?;
+        if (lastComp == todayStr) {
+          finalStatus = lastAppr == todayStr ? 'approved' : 'completed';
+        }
+      }
+
+      // Filter out tasks approved on a previous day (shown max 1 day = today)
+      if (finalStatus == 'approved') {
+        bool isApprovedToday = false;
+        final lastAppr = tData['lastApprovedDate'] as String?;
+        if (lastAppr == todayStr || todayCompStatus == 'approved') {
+          isApprovedToday = true;
+        } else {
+          final approvedAtVal = tData['approvedAt'];
+          DateTime? approvedAt;
+          if (approvedAtVal is Timestamp) {
+            approvedAt = approvedAtVal.toDate();
+          } else if (approvedAtVal is String) {
+            approvedAt = DateTime.tryParse(approvedAtVal);
+          }
+
+          if (approvedAt != null) {
+            final appDateStr = "${approvedAt.year}-${approvedAt.month.toString().padLeft(2, '0')}-${approvedAt.day.toString().padLeft(2, '0')}";
+            if (appDateStr == todayStr) isApprovedToday = true;
+          } else if (tId == taskId && uri?.host == 'approveTask') {
+            isApprovedToday = true;
+          }
+        }
+        if (!isApprovedToday) continue;
+      }
+
+      final priorityVal = tData['priority'] as String? ?? 'medium';
+      String priorityText = '';
+      if (tType == 'chore') {
+        if (priorityVal == 'high') {
+          priorityText = 'Vysoká';
+        } else if (priorityVal == 'medium') {
+          priorityText = 'Stredná';
+        } else {
+          priorityText = 'Nízka';
+        }
+      }
+
+      final tIconKey = tData['iconKey'] as String? ?? '';
+      widgetTasksList.add({
+        'id': tId,
+        'title': tTitle,
+        'points': tPoints,
+        'childName': childName,
+        'themeIndex': childThemeIndex,
+        'status': finalStatus,
+        'type': tType,
+        'dueDate': _getFormattedDueDateMap(tData),
+        'priority': priorityVal,
+        'priorityText': priorityText,
+        'iconKey': tIconKey,
+      });
     }
+
+    await HomeWidget.saveWidgetData<String>('widget_tasks_json', jsonEncode(widgetTasksList));
+    await HomeWidget.updateWidget(
+      name: 'TodoWidgetProvider',
+      androidName: 'TodoWidgetProvider',
+    );
+    await HomeWidget.updateWidget(
+      name: 'ParentWidgetProvider',
+      androidName: 'ParentWidgetProvider',
+    );
+  } catch (e) {
+    debugPrint("Widget backgroundCallback error: $e");
   }
 }
 
