@@ -772,13 +772,16 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
         ],
       ),
       floatingActionButton: _currentIndex == 3
-          ? FloatingActionButton.extended(
-              onPressed: () => _showAddEditBookDialog(context, kid, t),
-              backgroundColor: kidColor,
-              icon: const Icon(Icons.add_rounded, color: Colors.white),
-              label: Text(
-                t('add_book_title'),
-                style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+          ? Padding(
+              padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom + 12),
+              child: FloatingActionButton.extended(
+                onPressed: () => _showAddEditBookDialog(context, kid, t),
+                backgroundColor: kidColor,
+                icon: const Icon(Icons.add_rounded, color: Colors.white),
+                label: Text(
+                  t('add_book_title'),
+                  style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+                ),
               ),
             )
           : null,
@@ -3315,6 +3318,25 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (!book.isApproved)
+                      Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: Colors.amber.withOpacity(isDark ? 0.2 : 0.14),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.amber.withOpacity(0.5)),
+                        ),
+                        child: Text(
+                          '⏳ Čaká na schválenie rodičom',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: isDark ? Colors.amber.shade200 : Colors.amber.shade900,
+                          ),
+                        ),
+                      ),
                     if (book.summaryRequested)
                       Container(
                         width: double.infinity,
@@ -3725,14 +3747,25 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
                         notes: notesController.text.trim(),
                         isRequired: isRequired,
                         totalPages: int.tryParse(totalPagesController.text.trim()) ?? 0,
+                        isApproved: book == null ? false : book.isApproved,
                       )
                           .then((_) {
+                        if (book == null) {
+                          _sendNotificationToParent(
+                            context: context,
+                            kid: kid,
+                            titleSk: '📚 Nová knižka na schválenie',
+                            titleEn: '📚 New book for approval',
+                            bodySk: '${kid.displayName} navrhol/a knižku „${titleController.text.trim()}“.',
+                            bodyEn: '${kid.displayName} suggested book "${titleController.text.trim()}".',
+                          );
+                        }
                         if (mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
                                 book == null
-                                    ? t('task_created_success')
+                                    ? '📚 Knižka bola pridaná a odoslaná rodičovi na schválenie!'
                                     : t('child_updated_success'),
                               ),
                               backgroundColor: AppColors.completed,

@@ -17,6 +17,7 @@ class BookModel extends BookEntity {
     super.summaryRequested,
     super.summaryRequestPrompt,
     super.readingLogs,
+    super.isApproved,
   });
 
   static DateTime _parseDateTime(Object? val) {
@@ -48,6 +49,7 @@ class BookModel extends BookEntity {
       summaryRequested: (map['summaryRequested'] ?? false) as bool,
       summaryRequestPrompt: map['summaryRequestPrompt'] as String?,
       readingLogs: logs,
+      isApproved: (map['isApproved'] ?? true) as bool,
     );
   }
 
@@ -66,6 +68,7 @@ class BookModel extends BookEntity {
       'summaryRequested': summaryRequested,
       'summaryRequestPrompt': summaryRequestPrompt,
       'readingLogs': readingLogs.map((l) => l.toMap()).toList(),
+      'isApproved': isApproved,
     };
   }
 
@@ -84,6 +87,7 @@ class BookModel extends BookEntity {
       'summaryRequested': summaryRequested,
       'summaryRequestPrompt': summaryRequestPrompt,
       'readingLogs': readingLogs.map((l) => l.toMap()).toList(),
+      'isApproved': isApproved,
     };
   }
 
@@ -103,6 +107,7 @@ class BookModel extends BookEntity {
       summaryRequested: entity.summaryRequested,
       summaryRequestPrompt: entity.summaryRequestPrompt,
       readingLogs: entity.readingLogs,
+      isApproved: entity.isApproved,
     );
   }
 }

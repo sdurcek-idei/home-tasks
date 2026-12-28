@@ -67,6 +67,7 @@ class BookDiaryProvider extends ChangeNotifier {
     required String notes,
     required bool isRequired,
     int? totalPages,
+    bool? isApproved,
   }) async {
     _isLoading = true;
     _errorMessage = null;
@@ -98,6 +99,7 @@ class BookDiaryProvider extends ChangeNotifier {
         summaryRequested: existing?.summaryRequested ?? false,
         summaryRequestPrompt: existing?.summaryRequestPrompt,
         readingLogs: existing?.readingLogs ?? const [],
+        isApproved: isApproved ?? existing?.isApproved ?? true,
       );
 
       await _repository.saveBook(book);
@@ -105,6 +107,16 @@ class BookDiaryProvider extends ChangeNotifier {
       _errorMessage = e.toString();
     } finally {
       _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> approveBook(BookEntity book) async {
+    _errorMessage = null;
+    try {
+      await _repository.saveBook(book.copyWith(isApproved: true));
+    } catch (e) {
+      _errorMessage = e.toString();
       notifyListeners();
     }
   }

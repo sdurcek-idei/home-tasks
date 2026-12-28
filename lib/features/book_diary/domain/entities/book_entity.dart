@@ -67,6 +67,7 @@ class BookEntity {
   final bool summaryRequested;
   final String? summaryRequestPrompt;
   final List<ReadingLogEntry> readingLogs;
+  final bool isApproved;
 
   const BookEntity({
     required this.id,
@@ -83,6 +84,7 @@ class BookEntity {
     this.summaryRequested = false,
     this.summaryRequestPrompt,
     this.readingLogs = const [],
+    this.isApproved = true,
   });
 
   static String todayDateString() {
@@ -124,6 +126,7 @@ class BookEntity {
     String? summaryRequestPrompt,
     bool clearSummaryRequestPrompt = false,
     List<ReadingLogEntry>? readingLogs,
+    bool? isApproved,
   }) {
     return BookEntity(
       id: id ?? this.id,
@@ -142,6 +145,7 @@ class BookEntity {
           ? null
           : (summaryRequestPrompt ?? this.summaryRequestPrompt),
       readingLogs: readingLogs ?? this.readingLogs,
+      isApproved: isApproved ?? this.isApproved,
     );
   }
 }

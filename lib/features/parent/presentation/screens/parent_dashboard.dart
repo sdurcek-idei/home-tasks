@@ -377,27 +377,55 @@ class _ParentDashboardState extends State<ParentDashboard> with SingleTickerProv
               ],
             )
           : mainBody,
-      floatingActionButton: _currentIndex == 4
-          ? FloatingActionButton.extended(
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => AddExerciseScreen(
-                      familyId: parent.familyId ?? parent.uid,
+      floatingActionButton: (_currentIndex == 3 || _currentIndex == 4)
+          ? Padding(
+              padding: EdgeInsets.only(
+                bottom: isDesktop ? 8 : MediaQuery.of(context).padding.bottom + 12,
+              ),
+              child: _currentIndex == 3
+                  ? FloatingActionButton.extended(
+                      onPressed: () {
+                        final children = authProvider.children;
+                        final selected = children.isNotEmpty
+                            ? children.firstWhere(
+                                (c) => c.uid == _selectedChildId,
+                                orElse: () => children.first,
+                              )
+                            : null;
+                        _showParentAddBookDialog(context, authProvider, selected, t);
+                      },
+                      backgroundColor: AppColors.getThemeColorByIndex(
+                        parent.themeIndex,
+                        displayName: parent.displayName,
+                        avatarUrl: parent.avatarUrl,
+                      ),
+                      icon: const Icon(Icons.menu_book_rounded, color: Colors.white),
+                      label: Text(
+                        langProvider.languageCode == 'sk' ? 'Pridať knižku' : 'Add Book',
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                      ),
+                    )
+                  : FloatingActionButton.extended(
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => AddExerciseScreen(
+                              familyId: parent.familyId ?? parent.uid,
+                            ),
+                          ),
+                        );
+                      },
+                      backgroundColor: AppColors.getThemeColorByIndex(
+                        parent.themeIndex,
+                        displayName: parent.displayName,
+                        avatarUrl: parent.avatarUrl,
+                      ),
+                      icon: const Icon(Icons.add, color: Colors.white),
+                      label: Text(
+                        langProvider.languageCode == 'sk' ? 'Pridať cvičenie' : 'Add Exercise',
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                      ),
                     ),
-                  ),
-                );
-              },
-              backgroundColor: AppColors.getThemeColorByIndex(
-                parent.themeIndex,
-                displayName: parent.displayName,
-                avatarUrl: parent.avatarUrl,
-              ),
-              icon: const Icon(Icons.add, color: Colors.white),
-              label: Text(
-                langProvider.languageCode == 'sk' ? 'Pridať cvičenie' : 'Add Exercise',
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-              ),
             )
           : null,
       bottomNavigationBar: isDesktop
@@ -3039,8 +3067,78 @@ class _ParentDashboardState extends State<ParentDashboard> with SingleTickerProv
                                   ),
                                 ),
                               ),
+                            if (!book.isApproved)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: Colors.amber.withOpacity(0.22),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Text(
+                                  '⏳ Čaká na schválenie',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w900,
+                                    color: Colors.amber,
+                                  ),
+                                ),
+                              ),
                           ],
                         ),
+                        if (!book.isApproved) ...[
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: ElevatedButton.icon(
+                                  onPressed: () async {
+                                    await Provider.of<BookDiaryProvider>(context, listen: false).approveBook(book);
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(
+                                          content: Text('✅ Knižka bola schválená!'),
+                                          backgroundColor: Color(0xFF10B981),
+                                        ),
+                                      );
+                                    }
+                                  },
+                                  icon: const Icon(Icons.check_rounded, size: 16),
+                                  label: const Text('Schváliť', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFF10B981),
+                                    foregroundColor: Colors.white,
+                                    padding: const EdgeInsets.symmetric(vertical: 8),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: () async {
+                                    await Provider.of<BookDiaryProvider>(context, listen: false).deleteBook(book.id);
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(
+                                          content: Text('❌ Návrh knižky bol zamietnutý.'),
+                                          backgroundColor: Colors.redAccent,
+                                        ),
+                                      );
+                                    }
+                                  },
+                                  icon: const Icon(Icons.close_rounded, size: 16),
+                                  label: const Text('Zamietnuť', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: Colors.redAccent,
+                                    side: const BorderSide(color: Colors.redAccent),
+                                    padding: const EdgeInsets.symmetric(vertical: 8),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -3052,6 +3150,201 @@ class _ParentDashboardState extends State<ParentDashboard> with SingleTickerProv
           ),
         ),
       ),
+    );
+  }
+
+  void _showParentAddBookDialog(
+    BuildContext context,
+    AuthProvider authProvider,
+    UserEntity? initialChild,
+    String Function(String) t,
+  ) {
+    final children = authProvider.children;
+    if (children.isEmpty) return;
+
+    final isDark = context.read<ThemeProvider>().isDarkMode;
+    final parent = authProvider.currentUser;
+    final parentColor = AppColors.getThemeColorByIndex(
+      parent?.themeIndex,
+      displayName: parent?.displayName,
+      avatarUrl: parent?.avatarUrl,
+    );
+
+    final formKey = GlobalKey<FormState>();
+    final titleController = TextEditingController();
+    final authorController = TextEditingController();
+    final pagesController = TextEditingController();
+    final notesController = TextEditingController();
+    String targetChildId = initialChild?.uid ?? 'all';
+    bool isRequired = true;
+
+    showDialog(
+      context: context,
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
+            final subTextColor = isDark ? Colors.white70 : const Color(0xFF64748B);
+            final fieldFill = isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
+
+            return AlertDialog(
+              backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
+                side: isDark ? BorderSide(color: Colors.white.withOpacity(0.14)) : BorderSide.none,
+              ),
+              title: Row(
+                children: [
+                  const Text('📚 ', style: TextStyle(fontSize: 22)),
+                  Expanded(
+                    child: Text(
+                      'Pridať knižku na čítanie',
+                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: textColor),
+                    ),
+                  ),
+                ],
+              ),
+              content: Form(
+                key: formKey,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      DropdownButtonFormField<String>(
+                        value: targetChildId,
+                        dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                        style: TextStyle(color: textColor, fontWeight: FontWeight.w600),
+                        decoration: InputDecoration(
+                          labelText: 'Pre koho',
+                          filled: true,
+                          fillColor: fieldFill,
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        items: [
+                          const DropdownMenuItem(value: 'all', child: Text('👨‍👩‍👧‍👦 Všetky deti')),
+                          ...children.map((c) => DropdownMenuItem(value: c.uid, child: Text(c.displayName))),
+                        ],
+                        onChanged: (val) {
+                          if (val != null) setDialogState(() => targetChildId = val);
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: titleController,
+                        style: TextStyle(color: textColor),
+                        decoration: InputDecoration(
+                          labelText: 'Názov knižky *',
+                          filled: true,
+                          fillColor: fieldFill,
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        validator: (v) => (v == null || v.trim().isEmpty) ? 'Zadaj názov knihy' : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: authorController,
+                        style: TextStyle(color: textColor),
+                        decoration: InputDecoration(
+                          labelText: 'Autor *',
+                          filled: true,
+                          fillColor: fieldFill,
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        validator: (v) => (v == null || v.trim().isEmpty) ? 'Zadaj autora' : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: pagesController,
+                        keyboardType: TextInputType.number,
+                        style: TextStyle(color: textColor),
+                        decoration: InputDecoration(
+                          labelText: 'Počet strán (voliteľné)',
+                          hintText: 'napr. 160',
+                          filled: true,
+                          fillColor: fieldFill,
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          'Povinné čítanie',
+                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: textColor),
+                        ),
+                        value: isRequired,
+                        activeColor: parentColor,
+                        onChanged: (v) => setDialogState(() => isRequired = v),
+                      ),
+                      const SizedBox(height: 8),
+                      TextFormField(
+                        controller: notesController,
+                        minLines: 2,
+                        maxLines: 4,
+                        style: TextStyle(color: textColor),
+                        decoration: InputDecoration(
+                          labelText: 'Poznámka / odporúčanie (voliteľné)',
+                          filled: true,
+                          fillColor: fieldFill,
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogCtx).pop(),
+                  child: Text('Zrušiť', style: TextStyle(color: subTextColor)),
+                ),
+                ElevatedButton.icon(
+                  onPressed: () async {
+                    if (!formKey.currentState!.validate()) return;
+                    Navigator.of(dialogCtx).pop();
+
+                    final familyId = parent?.familyId ?? parent?.uid ?? '';
+                    final totalPages = int.tryParse(pagesController.text.trim()) ?? 0;
+                    final targets = targetChildId == 'all'
+                        ? children
+                        : children.where((c) => c.uid == targetChildId).toList();
+
+                    final provider = Provider.of<BookDiaryProvider>(context, listen: false);
+                    for (final c in targets) {
+                      await provider.saveBook(
+                        familyId: familyId,
+                        childId: c.uid,
+                        title: titleController.text.trim(),
+                        author: authorController.text.trim(),
+                        notes: notesController.text.trim(),
+                        isRequired: isRequired,
+                        totalPages: totalPages,
+                        isApproved: true,
+                      );
+                    }
+
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('📚 Knižka bola pridaná do zoznamu čítania!'),
+                          backgroundColor: Color(0xFF10B981),
+                        ),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Pridať', style: TextStyle(fontWeight: FontWeight.w900)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: parentColor,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
     );
   }
 

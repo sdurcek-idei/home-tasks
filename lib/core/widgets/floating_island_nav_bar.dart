@@ -118,10 +118,12 @@ class _FloatingIslandNavBarState extends State<FloatingIslandNavBar> {
 
     return SafeArea(
       top: false,
+      minimum: const EdgeInsets.only(bottom: 8),
       child: Align(
         alignment: Alignment.bottomCenter,
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 16.0, left: 16.0, right: 16.0),
+        heightFactor: 1.0,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 12.0, left: 16.0, right: 16.0),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 680),
               child: ClipRRect(

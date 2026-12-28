@@ -410,7 +410,7 @@ class _ParentTestingHubState extends State<ParentTestingHub> with SingleTickerPr
           ],
         ),
         Positioned(
-          bottom: 82,
+          bottom: MediaQuery.of(context).padding.bottom + (MediaQuery.of(context).size.width >= 800 ? 24 : 104),
           right: 20,
           child: FloatingActionButton.extended(
             onPressed: _showTestCreatorDialog,
