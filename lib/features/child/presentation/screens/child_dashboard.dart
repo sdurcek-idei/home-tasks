@@ -38,8 +38,11 @@ import '../../../book_diary/domain/entities/book_entity.dart';
 import '../../../ai_agent/presentation/widgets/ai_assistant_sheet.dart';
 import '../../../../core/utils/print_helper.dart';
 import '../../../testing/presentation/providers/test_provider.dart';
+import '../../../testing/presentation/providers/creeper_provider.dart';
 import '../../../testing/presentation/screens/test_taker_screen.dart';
+import '../../../testing/presentation/screens/creeper_game_screen.dart';
 import '../../../testing/data/models/test_model.dart';
+import '../../../testing/data/models/creeper_quest_model.dart';
 import '../../../exercise/presentation/providers/exercise_provider.dart';
 import '../../../exercise/domain/entities/exercise_entity.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -86,6 +89,7 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
         Provider.of<BookDiaryProvider>(context, listen: false).subscribeToBooksForChild(kid.uid);
         Provider.of<ExerciseProvider>(context, listen: false).subscribeToExercises(familyId ?? kid.uid);
         Provider.of<TestProvider>(context, listen: false).loadTestsForChild(kid.familyId ?? kid.uid, kid.uid);
+        Provider.of<CreeperProvider>(context, listen: false).loadQuestsForChild(kid.familyId ?? kid.uid, kid.uid);
 
         // Listen to quick points adjustments
         final notificationService = Provider.of<NotificationService>(context, listen: false);
@@ -3674,7 +3678,7 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
     final completedTests = testProvider.tests.where((t) => t.childId == kid.uid && t.status == 'completed').toList();
 
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Column(
         children: [
           Container(
@@ -3701,11 +3705,14 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.pending_actions_rounded, size: 16),
+                      const Icon(Icons.pending_actions_rounded, size: 15),
                       const SizedBox(width: 4),
-                      Text(
-                        Provider.of<LanguageProvider>(context).languageCode == 'sk' ? 'Na vyriešenie' : 'Assigned',
-                        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
+                      Flexible(
+                        child: Text(
+                          Provider.of<LanguageProvider>(context).languageCode == 'sk' ? 'Na vyriešenie' : 'Assigned',
+                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12),
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ],
                   ),
@@ -3714,11 +3721,30 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.assignment_turned_in_rounded, size: 16),
+                      const Icon(Icons.assignment_turned_in_rounded, size: 15),
                       const SizedBox(width: 4),
-                      Text(
-                        Provider.of<LanguageProvider>(context).languageCode == 'sk' ? 'Dokončené' : 'Completed',
-                        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
+                      Flexible(
+                        child: Text(
+                          Provider.of<LanguageProvider>(context).languageCode == 'sk' ? 'Dokončené' : 'Completed',
+                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Tab(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Text('👾', style: TextStyle(fontSize: 14)),
+                      const SizedBox(width: 4),
+                      const Flexible(
+                        child: Text(
+                          'Creeper',
+                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12),
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ],
                   ),
@@ -3732,11 +3758,166 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
               children: [
                 _buildTestsList(context, pendingTests, kid, true, t),
                 _buildTestsList(context, completedTests, kid, false, t),
+                _buildChildCreeperTab(context, kid),
               ],
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildChildCreeperTab(BuildContext context, UserEntity kid) {
+    final creeperProvider = context.watch<CreeperProvider>();
+    final isDark = context.watch<ThemeProvider>().isDarkMode;
+    final isSk = context.watch<LanguageProvider>().languageCode == 'sk';
+    final kidColor = AppColors.getThemeColorByIndex(
+      kid.themeIndex,
+      displayName: kid.displayName,
+      avatarUrl: kid.avatarUrl,
+    );
+    final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
+    final subTextColor = isDark ? Colors.white70 : const Color(0xFF64748B);
+    final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
+    final borderColor = isDark ? Colors.white.withOpacity(0.14) : Colors.grey.shade200;
+
+    final familyId = kid.familyId ?? kid.parentId ?? kid.uid;
+    final defaultQuest = CreeperQuestModel.buildDefaultUnit3Quest(
+      familyId: familyId,
+      childId: kid.uid,
+    );
+    final allQuests = [...creeperProvider.quests, defaultQuest];
+
+    if (creeperProvider.isLoading) {
+      return Center(child: CircularProgressIndicator(color: kidColor));
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
+      itemCount: allQuests.length,
+      itemBuilder: (context, index) {
+        final quest = allQuests[index];
+        final isCompleted = quest.status == 'completed';
+
+        return Container(
+          margin: const EdgeInsets.only(bottom: 14),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: cardBg,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: isCompleted
+                  ? const Color(0xFF10B981).withOpacity(0.5)
+                  : borderColor,
+              width: isCompleted ? 1.5 : 1,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(isDark ? 0.25 : 0.05),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF10B981).withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Text('👾', style: TextStyle(fontSize: 26)),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          quest.title,
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: textColor),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          '${quest.words.length} ${isSk ? 'anglických slovíčok' : 'English words'}${quest.deadline.isNotEmpty ? ' • ⏰ ${quest.deadline}' : ''}',
+                          style: TextStyle(fontSize: 12, color: subTextColor),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (isCompleted)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF10B981).withOpacity(0.16),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        isSk ? '✅ Splnené' : '✅ Done',
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF10B981)),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF10B981).withOpacity(0.14),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '🪙 +${quest.rewardPoints} b.',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF10B981)),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: Colors.redAccent.withOpacity(0.14),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '💥 -${quest.penaltyPoints} b.',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Colors.redAccent),
+                    ),
+                  ),
+                  const Spacer(),
+                  ElevatedButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => CreeperGameScreen(quest: quest)),
+                      );
+                    },
+                    icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                    label: Text(
+                      isCompleted
+                          ? (isSk ? 'TRÉNOVAŤ' : 'PRACTICE')
+                          : (isSk ? 'HRAŤ 👾' : 'PLAY 👾'),
+                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: isCompleted ? kidColor : const Color(0xFF10B981),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 

@@ -36,6 +36,7 @@ import 'features/exercise/data/datasources/exercise_service.dart';
 import 'features/exercise/data/repositories/exercise_repository_impl.dart';
 import 'features/exercise/presentation/providers/exercise_provider.dart';
 import 'features/testing/presentation/providers/test_provider.dart';
+import 'features/testing/presentation/providers/creeper_provider.dart';
 import 'features/ai_agent/presentation/providers/ai_agent_provider.dart';
 
 void main() async {
@@ -136,6 +137,9 @@ void main() async {
         ),
         ChangeNotifierProvider(
           create: (_) => TestProvider(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => CreeperProvider(),
         ),
         ChangeNotifierProvider(
           create: (_) => AiAgentProvider(),

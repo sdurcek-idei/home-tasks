@@ -5,8 +5,58 @@ import 'package:firebase_ai/firebase_ai.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../../../core/services/app_config.dart';
 import '../models/test_model.dart';
+import '../models/creeper_quest_model.dart';
 
 class GeminiService {
+  /// Extracts English vocabulary words from a textbook page photo for Minecraft Creeper game
+  static Future<List<CreeperWordModel>> extractEnglishWordsFromImage({
+    required Uint8List imageBytes,
+    required String mimeType,
+  }) async {
+    if (AppConfig.useMockData) {
+      await Future.delayed(const Duration(milliseconds: 800));
+      return CreeperQuestModel.defaultUnit3Words.take(6).toList();
+    }
+
+    try {
+      final googleAI = FirebaseAI.googleAI(auth: FirebaseAuth.instance);
+      final model = googleAI.generativeModel(model: 'gemini-flash-latest');
+
+      final prompt = TextPart(
+        'Zanalyzuj túto odfotenú stranu učebnice angličtiny pre deti. '
+        'Vyber 6 až 10 kľúčových anglických slovíčok (jednoslovné podstatné mená, slovesá alebo prídavné mená bez interpunkcie, iba písmená A-Z). '
+        'Pre každé slovo vráť anglické slovo VEĽKÝMI PÍSMENAMI, slovenský preklad, jednoduchú fonetickú výslovnosť a milú detskú nápovedu po slovensky. '
+        'Vráť VÝHRADNE čistý JSON zoznam v tvare:\n'
+        '[{"word": "APPLE", "translation": "Jablko", "phonetic": "/ˈæpl/", "hint": "Sladké červené alebo zelené ovocie."}]',
+      );
+
+      final imagePart = InlineDataPart(mimeType, imageBytes);
+      final response = await model.generateContent([
+        Content.multi([prompt, imagePart])
+      ]);
+
+      final raw = response.text?.trim() ?? '';
+      final cleaned = raw
+          .replaceAll(RegExp(r'^```json\s*', multiLine: true), '')
+          .replaceAll(RegExp(r'^```\s*', multiLine: true), '')
+          .replaceAll(RegExp(r'```$', multiLine: true), '')
+          .trim();
+
+      final decoded = jsonDecode(cleaned);
+      if (decoded is List) {
+        final words = decoded
+            .whereType<Map>()
+            .map((m) => CreeperWordModel.fromMap(Map<String, dynamic>.from(m)))
+            .where((w) => w.word.isNotEmpty && RegExp(r'^[A-Z ]+$').hasMatch(w.word))
+            .toList();
+        if (words.isNotEmpty) return words;
+      }
+      return CreeperQuestModel.defaultUnit3Words.take(6).toList();
+    } catch (_) {
+      return CreeperQuestModel.defaultUnit3Words.take(6).toList();
+    }
+  }
+
   /// Extracts concepts from a scanned textbook page photo via Gemini AI Vision
   static Future<String> extractConceptsFromImage({
     required Uint8List imageBytes,
