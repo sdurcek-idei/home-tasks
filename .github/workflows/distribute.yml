@@ -30,11 +30,24 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Restore shared Android keystore (if configured)
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+      - name: Check secrets & restore Android keystore
+        id: secrets_check
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
-          mkdir -p ~/.android
-          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > ~/.android/debug.keystore
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            mkdir -p ~/.android
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > ~/.android/debug.keystore
+            echo "Keystore restored."
+          else
+            echo "ANDROID_KEYSTORE_BASE64 not set, using default debug keystore."
+          fi
+          if [ -n "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "has_firebase=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_firebase=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Install dependencies
         run: flutter pub get
@@ -45,8 +58,14 @@ jobs:
       - name: Build Release APK
         run: flutter build apk --release --build-number=${{ github.run_number }}
 
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: home-tasks-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+
       - name: Distribute APK to Firebase App Distribution
-        if: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+        if: steps.secrets_check.outputs.has_firebase == 'true'
         uses: wzieba/Firebase-Distribution-Github-Action@v1
         with:
           appId: 1:610139372215:android:da066812a4ba0f13c02b32
