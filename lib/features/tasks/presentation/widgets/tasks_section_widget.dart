@@ -390,7 +390,7 @@ class _TasksSectionWidgetState extends State<TasksSectionWidget> {
         // Toast notification banner at bottom right
         if (_toastMessage != null)
           Positioned(
-            bottom: MediaQuery.of(context).padding.bottom + 104,
+            bottom: MediaQuery.of(context).padding.bottom + 16,
             left: 20,
             right: 20,
             child: Center(

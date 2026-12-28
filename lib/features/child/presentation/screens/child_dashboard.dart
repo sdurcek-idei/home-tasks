@@ -772,16 +772,13 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
         ],
       ),
       floatingActionButton: _currentIndex == 3
-          ? Padding(
-              padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom + 12),
-              child: FloatingActionButton.extended(
-                onPressed: () => _showAddEditBookDialog(context, kid, t),
-                backgroundColor: kidColor,
-                icon: const Icon(Icons.add_rounded, color: Colors.white),
-                label: Text(
-                  t('add_book_title'),
-                  style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
-                ),
+          ? FloatingActionButton.extended(
+              onPressed: () => _showAddEditBookDialog(context, kid, t),
+              backgroundColor: kidColor,
+              icon: const Icon(Icons.add_rounded, color: Colors.white),
+              label: Text(
+                t('add_book_title'),
+                style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
               ),
             )
           : null,

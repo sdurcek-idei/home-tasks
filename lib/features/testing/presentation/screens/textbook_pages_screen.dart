@@ -342,16 +342,13 @@ class _TextbookPagesScreenState extends State<TextbookPagesScreen> {
                     );
                   },
                 )),
-      floatingActionButton: Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom + 8),
-        child: FloatingActionButton.extended(
-          onPressed: _showAddPageDialog,
-          backgroundColor: parentColor,
-          icon: const Icon(Icons.camera_alt, color: Colors.white),
-          label: Text(
-            langProvider.languageCode == 'sk' ? 'Odfotiť stranu' : 'Scan Page',
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-          ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _showAddPageDialog,
+        backgroundColor: parentColor,
+        icon: const Icon(Icons.camera_alt, color: Colors.white),
+        label: Text(
+          langProvider.languageCode == 'sk' ? 'Odfotiť stranu' : 'Scan Page',
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
       ),
     );

@@ -378,55 +378,50 @@ class _ParentDashboardState extends State<ParentDashboard> with SingleTickerProv
             )
           : mainBody,
       floatingActionButton: (_currentIndex == 3 || _currentIndex == 4)
-          ? Padding(
-              padding: EdgeInsets.only(
-                bottom: isDesktop ? 8 : MediaQuery.of(context).padding.bottom + 12,
-              ),
-              child: _currentIndex == 3
-                  ? FloatingActionButton.extended(
-                      onPressed: () {
-                        final children = authProvider.children;
-                        final selected = children.isNotEmpty
-                            ? children.firstWhere(
-                                (c) => c.uid == _selectedChildId,
-                                orElse: () => children.first,
-                              )
-                            : null;
-                        _showParentAddBookDialog(context, authProvider, selected, t);
-                      },
-                      backgroundColor: AppColors.getThemeColorByIndex(
-                        parent.themeIndex,
-                        displayName: parent.displayName,
-                        avatarUrl: parent.avatarUrl,
+          ? (_currentIndex == 3
+              ? FloatingActionButton.extended(
+                  onPressed: () {
+                    final children = authProvider.children;
+                    final selected = children.isNotEmpty
+                        ? children.firstWhere(
+                            (c) => c.uid == _selectedChildId,
+                            orElse: () => children.first,
+                          )
+                        : null;
+                    _showParentAddBookDialog(context, authProvider, selected, t);
+                  },
+                  backgroundColor: AppColors.getThemeColorByIndex(
+                    parent.themeIndex,
+                    displayName: parent.displayName,
+                    avatarUrl: parent.avatarUrl,
+                  ),
+                  icon: const Icon(Icons.menu_book_rounded, color: Colors.white),
+                  label: Text(
+                    langProvider.languageCode == 'sk' ? 'Pridať knižku' : 'Add Book',
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                  ),
+                )
+              : FloatingActionButton.extended(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => AddExerciseScreen(
+                          familyId: parent.familyId ?? parent.uid,
+                        ),
                       ),
-                      icon: const Icon(Icons.menu_book_rounded, color: Colors.white),
-                      label: Text(
-                        langProvider.languageCode == 'sk' ? 'Pridať knižku' : 'Add Book',
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                      ),
-                    )
-                  : FloatingActionButton.extended(
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => AddExerciseScreen(
-                              familyId: parent.familyId ?? parent.uid,
-                            ),
-                          ),
-                        );
-                      },
-                      backgroundColor: AppColors.getThemeColorByIndex(
-                        parent.themeIndex,
-                        displayName: parent.displayName,
-                        avatarUrl: parent.avatarUrl,
-                      ),
-                      icon: const Icon(Icons.add, color: Colors.white),
-                      label: Text(
-                        langProvider.languageCode == 'sk' ? 'Pridať cvičenie' : 'Add Exercise',
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                      ),
-                    ),
-            )
+                    );
+                  },
+                  backgroundColor: AppColors.getThemeColorByIndex(
+                    parent.themeIndex,
+                    displayName: parent.displayName,
+                    avatarUrl: parent.avatarUrl,
+                  ),
+                  icon: const Icon(Icons.add, color: Colors.white),
+                  label: Text(
+                    langProvider.languageCode == 'sk' ? 'Pridať cvičenie' : 'Add Exercise',
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                  ),
+                ))
           : null,
       bottomNavigationBar: isDesktop
           ? null
