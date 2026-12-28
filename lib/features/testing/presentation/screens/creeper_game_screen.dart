@@ -297,40 +297,54 @@ class _CreeperGameScreenState extends State<CreeperGameScreen> with TickerProvid
                             ),
                             const SizedBox(height: 12),
 
-                            // Creeper + TNT Fuse card
+                            // Full-body Standing Creeper + TNT Fuse card
                             AnimatedBuilder(
                               animation: Listenable.merge([_shakeController, _pulseController]),
                               builder: (context, child) {
                                 final dx = sin(_shakeController.value * pi * 6) * 8 * (1 - _shakeController.value);
-                                final flash = dangerRatio >= 0.7 && _pulseController.value > 0.5;
+                                final isJustHit = _shakeController.isAnimating && _shakeController.value < 0.6;
+                                final double flashStrength = isJustHit
+                                    ? 0.85
+                                    : (dangerRatio >= 0.7
+                                        ? (_pulseController.value > 0.45 ? 0.95 : 0.15)
+                                        : (dangerRatio >= 0.3
+                                            ? (_pulseController.value > 0.65 ? 0.55 : 0.0)
+                                            : 0.0));
+                                final bobY = -sin(_pulseController.value * pi) * (2.5 + dangerRatio * 3.0);
+                                final swellScale = 1.0 + (dangerRatio * 0.10) + (flashStrength * 0.05);
+
                                 return Transform.translate(
                                   offset: Offset(dx, 0),
                                   child: Container(
-                                    padding: const EdgeInsets.all(14),
+                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                                     decoration: BoxDecoration(
-                                      color: flash
+                                      color: flashStrength > 0.7
                                           ? Colors.red.withOpacity(isDark ? 0.25 : 0.14)
                                           : cardColor,
                                       borderRadius: BorderRadius.circular(22),
                                       border: Border.all(
                                         color: dangerRatio >= 0.7
                                             ? Colors.redAccent
-                                            : (dangerRatio >= 0.4 ? Colors.orange : borderColor),
-                                        width: dangerRatio >= 0.4 ? 1.5 : 1,
+                                            : (dangerRatio >= 0.3 ? Colors.orange : borderColor),
+                                        width: dangerRatio >= 0.3 ? 1.5 : 1,
                                       ),
                                     ),
                                     child: Row(
+                                      crossAxisAlignment: CrossAxisAlignment.center,
                                       children: [
-                                        // Pixel Art Creeper Face
-                                        Transform.scale(
-                                          scale: 1.0 + (dangerRatio * 0.12) + (flash ? 0.05 : 0),
-                                          child: SizedBox(
-                                            width: 64,
-                                            height: 64,
-                                            child: CustomPaint(
-                                              painter: _CreeperFacePainter(
-                                                dangerRatio: dangerRatio,
-                                                isFlashing: flash,
+                                        // Full-Body Standing Minecraft Creeper
+                                        Transform.translate(
+                                          offset: Offset(0, bobY),
+                                          child: Transform.scale(
+                                            scale: swellScale,
+                                            child: SizedBox(
+                                              width: 68,
+                                              height: 112,
+                                              child: CustomPaint(
+                                                painter: _CreeperBodyPainter(
+                                                  dangerRatio: dangerRatio,
+                                                  flashStrength: flashStrength,
+                                                ),
                                               ),
                                             ),
                                           ),
@@ -348,7 +362,7 @@ class _CreeperGameScreenState extends State<CreeperGameScreen> with TickerProvid
                                                   color: dangerRatio >= 0.7 ? Colors.redAccent : textColor,
                                                 ),
                                               ),
-                                              const SizedBox(height: 6),
+                                              const SizedBox(height: 8),
                                               Row(
                                                 children: [
                                                   Text(
@@ -366,7 +380,7 @@ class _CreeperGameScreenState extends State<CreeperGameScreen> with TickerProvid
                                                         final isLit = i < _totalMistakes;
                                                         return Expanded(
                                                           child: Container(
-                                                            height: 8,
+                                                            height: 9,
                                                             margin: const EdgeInsets.symmetric(horizontal: 1.5),
                                                             decoration: BoxDecoration(
                                                               color: isLit
@@ -382,6 +396,13 @@ class _CreeperGameScreenState extends State<CreeperGameScreen> with TickerProvid
                                                     ),
                                                   ),
                                                 ],
+                                              ),
+                                              const SizedBox(height: 6),
+                                              Text(
+                                                isSk
+                                                    ? 'Pri ${widget.quest.maxMistakes} chybách Creeper vybuchne!'
+                                                    : 'At ${widget.quest.maxMistakes} mistakes Creeper explodes!',
+                                                style: TextStyle(fontSize: 11, color: subTextColor),
                                               ),
                                             ],
                                           ),
@@ -665,12 +686,18 @@ class _CreeperGameScreenState extends State<CreeperGameScreen> with TickerProvid
             mainAxisSize: MainAxisSize.min,
             children: [
               SizedBox(
-                width: 96,
-                height: 96,
+                width: won ? 96 : 86,
+                height: won ? 96 : 142,
                 child: won
                     ? const Center(child: Text('🏆', style: TextStyle(fontSize: 68)))
-                    : CustomPaint(
-                        painter: _CreeperFacePainter(dangerRatio: 1.0, isFlashing: true),
+                    : AnimatedBuilder(
+                        animation: _pulseController,
+                        builder: (context, _) => CustomPaint(
+                          painter: _CreeperBodyPainter(
+                            dangerRatio: 1.0,
+                            flashStrength: _pulseController.value > 0.5 ? 0.9 : 0.2,
+                          ),
+                        ),
                       ),
               ),
               const SizedBox(height: 16),
@@ -754,35 +781,87 @@ class _CreeperGameScreenState extends State<CreeperGameScreen> with TickerProvid
   }
 }
 
-/// Crisp 8x8 Minecraft Creeper pixel-art face that reacts to mistake level
-class _CreeperFacePainter extends CustomPainter {
+/// Full-body standing Minecraft pixel-art Creeper with blocky head, torso, 4 feet, shadow, and fuse flashing
+class _CreeperBodyPainter extends CustomPainter {
   final double dangerRatio;
-  final bool isFlashing;
+  final double flashStrength;
 
-  _CreeperFacePainter({required this.dangerRatio, required this.isFlashing});
+  _CreeperBodyPainter({
+    required this.dangerRatio,
+    required this.flashStrength,
+  });
+
+  Color _pixelColor(int x, int y, Color base, Color dark, Color light) {
+    final hash = (x * 17 + y * 31) % 7;
+    if (hash == 0 || hash == 3) return dark;
+    if (hash == 2 || hash == 5) return light;
+    return base;
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
-    final cell = size.width / 8;
-    final baseGreen = isFlashing
-        ? Colors.white
-        : Color.lerp(const Color(0xFF4ADE80), const Color(0xFFEF4444), dangerRatio * 0.75)!;
-    final darkGreen = isFlashing
-        ? const Color(0xFFFEE2E2)
-        : Color.lerp(const Color(0xFF16A34A), const Color(0xFFB91C1C), dangerRatio * 0.8)!;
-    final lightGreen = isFlashing
-        ? Colors.white
-        : Color.lerp(const Color(0xFF86EFAC), const Color(0xFFFCA5A5), dangerRatio * 0.7)!;
+    // Grid proportions: 10 wide x 17 tall (head 8x8, torso 6x6, feet 8x3 + shadow)
+    final unit = min(size.width / 10.0, size.height / 17.5);
+    final ox = (size.width - unit * 10.0) / 2.0;
+    final oy = (size.height - unit * 17.0) / 2.0;
+
+    final rawBase = Color.lerp(const Color(0xFF4ADE80), const Color(0xFFEF4444), dangerRatio * 0.72)!;
+    final rawDark = Color.lerp(const Color(0xFF16A34A), const Color(0xFFB91C1C), dangerRatio * 0.78)!;
+    final rawLight = Color.lerp(const Color(0xFF86EFAC), const Color(0xFFFCA5A5), dangerRatio * 0.65)!;
+
+    final base = Color.lerp(rawBase, Colors.white, flashStrength)!;
+    final dark = Color.lerp(rawDark, const Color(0xFFFEE2E2), flashStrength * 0.9)!;
+    final light = Color.lerp(rawLight, Colors.white, flashStrength)!;
     final faceBlack = const Color(0xFF0F172A);
+    final outlinePaint = Paint()
+      ..color = Colors.black.withOpacity(0.28)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
 
-    final rrect = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(12));
-    canvas.clipRRect(rrect);
+    // 1. Ground shadow under feet
+    canvas.drawOval(
+      Rect.fromLTWH(ox + unit * 0.8, oy + unit * 16.0, unit * 8.4, unit * 1.3),
+      Paint()..color = Colors.black.withOpacity(0.22),
+    );
 
+    // 2. Feet (2 front blocky legs, 8 wide total, 3 tall: x=1..8, y=13..15)
+    for (int y = 0; y < 3; y++) {
+      for (int x = 0; x < 8; x++) {
+        if (x == 3 || x == 4) continue; // gap between left and right legs
+        final px = ox + (1 + x) * unit;
+        final py = oy + (13.5 + y) * unit;
+        final isToe = y == 2 && (x == 0 || x == 2 || x == 5 || x == 7);
+        final c = isToe ? faceBlack : _pixelColor(x, y + 14, base, dark, light);
+        canvas.drawRect(Rect.fromLTWH(px, py, unit + 0.4, unit + 0.4), Paint()..color = c);
+      }
+    }
+    canvas.drawRect(Rect.fromLTWH(ox + unit, oy + unit * 13.5, unit * 3, unit * 3), outlinePaint);
+    canvas.drawRect(Rect.fromLTWH(ox + unit * 6, oy + unit * 13.5, unit * 3, unit * 3), outlinePaint);
+
+    // 3. Torso (6 wide x 6 tall: x=2..7, y=7.5..13.5)
+    for (int y = 0; y < 6; y++) {
+      for (int x = 0; x < 6; x++) {
+        final px = ox + (2 + x) * unit;
+        final py = oy + (7.5 + y) * unit;
+        var c = _pixelColor(x + 2, y + 8, base, dark, light);
+        if (x == 5) {
+          c = Color.lerp(c, Colors.black, 0.14)!; // subtle 3D right shading
+        }
+        canvas.drawRect(Rect.fromLTWH(px, py, unit + 0.4, unit + 0.4), Paint()..color = c);
+      }
+    }
+    canvas.drawRect(Rect.fromLTWH(ox + unit * 2, oy + unit * 7.5, unit * 6, unit * 6), outlinePaint);
+
+    // 4. Head (8 wide x 7.5 tall: x=1..8, y=0..7.5)
     for (int y = 0; y < 8; y++) {
       for (int x = 0; x < 8; x++) {
-        Color c = ((x + y) % 3 == 0) ? darkGreen : (((x * 3 + y) % 4 == 0) ? lightGreen : baseGreen);
+        final px = ox + (1 + x) * unit;
+        final py = oy + y * (unit * 0.94);
+        var c = _pixelColor(x, y, base, dark, light);
+        if (x == 7) {
+          c = Color.lerp(c, Colors.black, 0.12)!;
+        }
 
-        // Classic Creeper eyes & mouth on 8x8 grid
         final isLeftEye = (x == 1 || x == 2) && (y == 2 || y == 3);
         final isRightEye = (x == 5 || x == 6) && (y == 2 || y == 3);
         final isNose = (x == 3 || x == 4) && (y == 4 || y == 5);
@@ -792,15 +871,14 @@ class _CreeperFacePainter extends CustomPainter {
         if (isLeftEye || isRightEye || isNose || isMouth) {
           c = faceBlack;
         }
-
-        final paint = Paint()..color = c;
-        canvas.drawRect(Rect.fromLTWH(x * cell, y * cell, cell + 0.5, cell + 0.5), paint);
+        canvas.drawRect(Rect.fromLTWH(px, py, unit + 0.4, unit * 0.94 + 0.4), Paint()..color = c);
       }
     }
+    canvas.drawRect(Rect.fromLTWH(ox + unit, oy, unit * 8, unit * 7.52), outlinePaint);
   }
 
   @override
-  bool shouldRepaint(covariant _CreeperFacePainter oldDelegate) {
-    return oldDelegate.dangerRatio != dangerRatio || oldDelegate.isFlashing != isFlashing;
+  bool shouldRepaint(covariant _CreeperBodyPainter oldDelegate) {
+    return oldDelegate.dangerRatio != dangerRatio || oldDelegate.flashStrength != flashStrength;
   }
 }
