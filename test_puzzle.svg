@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+    <linearGradient id="p1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+    <linearGradient id="p2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F97316"/>
+      <stop offset="100%" stop-color="#EA580C"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.4"/>
+    </filter>
+  </defs>
+  
+  <!-- Rounded App Icon Base -->
+  <rect width="512" height="512" rx="115" fill="url(#bg)"/>
+  <rect x="16" y="16" width="480" height="480" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.15" stroke-width="6"/>
+
+  <!-- Glowing background orb -->
+  <circle cx="256" cy="256" r="160" fill="#3B82F6" opacity="0.25" filter="blur(30px)"/>
+
+  <!-- Connected Puzzle Pieces (Dva spojene pucliky) -->
+  <g filter="url(#shadow)" transform="translate(40, 40)">
+    <!-- Puzzle Piece 1 (Blue - Left/Top) -->
+    <path d="M 120 120 L 220 120 C 220 145, 245 145, 245 120 C 245 95, 220 95, 220 120 L 300 120 L 300 220 C 275 220, 275 245, 300 245 C 325 245, 325 220, 300 220 L 300 300 L 220 300 L 220 220 L 120 220 Z" fill="url(#p1)"/>
+    
+    <!-- Puzzle Piece 2 (Orange - Interlocked Right/Bottom) -->
+    <path d="M 220 220 L 320 220 L 320 120 C 345 120, 345 145, 320 145 C 295 145, 295 120, 320 120 L 320 320 L 220 320 Z" fill="url(#p2)" opacity="0.95"/>
+
+    <!-- Material Puzzle Icon Symbol -->
+    <path d="M 270 150 C 255 150 240 162 240 180 C 240 198 255 210 270 210 L 270 270 L 210 270 C 210 255 198 240 180 240 C 162 240 150 255 150 270 L 150 330 C 150 345 162 360 180 360 L 270 360 C 285 360 300 345 300 330 L 300 270 C 315 270 330 255 330 240 C 330 225 315 210 300 210 L 300 180 C 300 165 285 150 270 150 Z" fill="url(#p1)" transform="translate(-30, -30)"/>
+  </g>
+</svg>

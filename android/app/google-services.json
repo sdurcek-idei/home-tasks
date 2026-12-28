@@ -1,0 +1,67 @@
+{
+  "project_info": {
+    "project_number": "610139372215",
+    "project_id": "home-duties-66517",
+    "storage_bucket": "home-duties-66517.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:610139372215:android:a73e4b979f5bf2c2c02b32",
+        "android_client_info": {
+          "package_name": "com.company.HomeDuties"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAGA-wVnxh7j2ZSM_UBOmeaBB_XaMIBTtg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:610139372215:android:f28b7a6084522e4dc02b32",
+        "android_client_info": {
+          "package_name": "com.example.homeduties"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAGA-wVnxh7j2ZSM_UBOmeaBB_XaMIBTtg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:610139372215:android:da066812a4ba0f13c02b32",
+        "android_client_info": {
+          "package_name": "com.splittasks.kids.split_tasks_kids"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAGA-wVnxh7j2ZSM_UBOmeaBB_XaMIBTtg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
