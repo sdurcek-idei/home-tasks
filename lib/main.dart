@@ -83,7 +83,20 @@ void main() async {
   if (!AppConfig.useMockData) {
     try {
       if (Firebase.apps.isEmpty) {
-        await Firebase.initializeApp();
+        if (kIsWeb) {
+          await Firebase.initializeApp(
+            options: const FirebaseOptions(
+              apiKey: 'AIzaSyAGA-wVnxh7j2ZSM_UBOmeaBB_XaMIBTtg',
+              appId: '1:610139372215:android:da066812a4ba0f13c02b32',
+              messagingSenderId: '610139372215',
+              projectId: 'home-duties-66517',
+              authDomain: 'home-duties-66517.firebaseapp.com',
+              storageBucket: 'home-duties-66517.firebasestorage.app',
+            ),
+          );
+        } else {
+          await Firebase.initializeApp();
+        }
       }
     } catch (e) {
       debugPrint("Firebase initialization failed. Falling back to local Mock Mode for this session: $e");

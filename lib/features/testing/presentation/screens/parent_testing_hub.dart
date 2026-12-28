@@ -16,6 +16,7 @@ import '../widgets/creeper_creator_dialog.dart';
 import '../widgets/photo_grading_dialog.dart';
 import 'textbook_pages_screen.dart';
 import 'creeper_game_screen.dart';
+import 'pc_literacy_hub_screen.dart';
 
 
 class ParentTestingHub extends StatefulWidget {
@@ -302,6 +303,54 @@ class _ParentTestingHubState extends State<ParentTestingHub> with SingleTickerPr
       children: [
         Column(
           children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const PcLiteracyHubScreen()),
+                  );
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: isDark ? Colors.white.withOpacity(0.06) : Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: parentColor.withOpacity(0.35)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Text('💻', style: TextStyle(fontSize: 22)),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'PC Školička (Testy práce s PC & klávesnica)',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 13,
+                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                              ),
+                            ),
+                            Text(
+                              '7 modulov: bezpečnosť, skratky, myš, písanie so Shiftom',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(Icons.chevron_right_rounded, color: parentColor),
+                    ],
+                  ),
+                ),
+              ),
+            ),
             Container(
               margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               padding: const EdgeInsets.all(4),

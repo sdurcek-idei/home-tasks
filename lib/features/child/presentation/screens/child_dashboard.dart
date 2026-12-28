@@ -35,12 +35,14 @@ import '../../../tasks/presentation/widgets/tasks_section_widget.dart';
 import '../../../../core/services/notification_service.dart';
 import '../../../book_diary/presentation/providers/book_diary_provider.dart';
 import '../../../book_diary/domain/entities/book_entity.dart';
+import '../../../book_diary/presentation/screens/book_detail_screen.dart';
 import '../../../ai_agent/presentation/widgets/ai_assistant_sheet.dart';
 import '../../../../core/utils/print_helper.dart';
 import '../../../testing/presentation/providers/test_provider.dart';
 import '../../../testing/presentation/providers/creeper_provider.dart';
 import '../../../testing/presentation/screens/test_taker_screen.dart';
 import '../../../testing/presentation/screens/creeper_game_screen.dart';
+import '../../../testing/presentation/screens/pc_literacy_hub_screen.dart';
 import '../../../testing/data/models/test_model.dart';
 import '../../../testing/data/models/creeper_quest_model.dart';
 import '../../../exercise/presentation/providers/exercise_provider.dart';
@@ -3309,77 +3311,173 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.all(16),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: isDark ? Colors.white.withOpacity(0.05) : const Color(0xFFFAF9F6),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: isDark ? Colors.white.withOpacity(0.12) : Colors.grey.shade200,
-                      width: 0.8,
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (book.summaryRequested)
+                      Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: Colors.orange.withOpacity(isDark ? 0.2 : 0.12),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.orange.withOpacity(0.5)),
+                        ),
+                        child: Text(
+                          '📝 Rodič prosí o obsah čítania!${(book.summaryRequestPrompt?.isNotEmpty ?? false) ? '\n${book.summaryRequestPrompt}' : ''}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: isDark ? Colors.orange.shade200 : Colors.orange.shade900,
+                          ),
+                        ),
+                      ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF10B981).withOpacity(0.14),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            '📅 Dnes: ${book.todayPagesRead} str. • Spolu: ${book.totalPages > 0 ? '${book.currentPage}/${book.totalPages}' : '${book.totalPagesLogged} str.'}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF10B981),
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.blueAccent.withOpacity(0.12),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            '✍️ ${book.readingLogs.length} zápisov',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.blueAccent,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  child: Text(
-                    book.notes,
-                    maxLines: 4,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: isDark ? Colors.white : AppColors.textDark,
-                      height: 1.4,
-                    ),
-                  ),
+                    if (book.notes.trim().isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: isDark ? Colors.white.withOpacity(0.05) : const Color(0xFFFAF9F6),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: isDark ? Colors.white.withOpacity(0.12) : Colors.grey.shade200,
+                            width: 0.8,
+                          ),
+                        ),
+                        child: Text(
+                          book.notes,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: isDark ? Colors.white : AppColors.textDark,
+                            height: 1.4,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
               Divider(height: 1, color: isDark ? Colors.white12 : Colors.grey.shade100),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 4,
+                  runSpacing: 4,
                   children: [
-                    TextButton.icon(
-                      onPressed: () async {
-                        await PrintHelper.printBookEntry(
-                          book,
-                          kid.displayName,
-                          isRequiredLabel: t('required_badge'),
-                          isOptionalLabel: t('optional_badge'),
-                          printedByLabel: t('score_label') == 'Skóre' ? 'Čitateľ: ' : 'Reader: ',
-                          dateLabel: t('score_label') == 'Skóre' ? 'Dátum: ' : 'Date: ',
+                    ElevatedButton.icon(
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => BookDetailScreen(
+                              bookId: book.id,
+                              initialBook: book,
+                              isParentView: false,
+                              readerName: kid.displayName,
+                            ),
+                          ),
                         );
                       },
-                      icon: const Icon(Icons.print_rounded, size: 18),
-                      label: Text(t('print_btn')),
-                      style: TextButton.styleFrom(
-                        foregroundColor: isDark ? Colors.white70 : AppColors.parentPrimary,
+                      icon: const Icon(Icons.menu_book_rounded, size: 16),
+                      label: Text(
+                        book.summaryRequested ? 'Napísať obsah ✍️' : 'Zapísať čítanie',
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: book.summaryRequested
+                            ? Colors.orange.shade700
+                            : AppColors.getThemeColorByIndex(
+                                kid.themeIndex,
+                                displayName: kid.displayName,
+                                avatarUrl: kid.avatarUrl,
+                              ),
+                        foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                     ),
-                    const SizedBox(width: 4),
-                    TextButton.icon(
-                      onPressed: () => _showAddEditBookDialog(context, kid, t, book: book),
-                      icon: const Icon(Icons.edit_rounded, size: 18),
-                      label: Text(t('edit_btn')),
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.getThemeColorByIndex(
-                          kid.themeIndex,
-                          displayName: kid.displayName,
-                          avatarUrl: kid.avatarUrl,
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: t('print_btn'),
+                          onPressed: () async {
+                            await PrintHelper.printBookEntry(
+                              book,
+                              kid.displayName,
+                              isRequiredLabel: t('required_badge'),
+                              isOptionalLabel: t('optional_badge'),
+                              printedByLabel: t('score_label') == 'Skóre' ? 'Čitateľ: ' : 'Reader: ',
+                              dateLabel: t('score_label') == 'Skóre' ? 'Dátum: ' : 'Date: ',
+                            );
+                          },
+                          icon: Icon(
+                            Icons.print_rounded,
+                            size: 20,
+                            color: isDark ? Colors.white70 : Colors.grey.shade700,
+                          ),
                         ),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    TextButton.icon(
-                      onPressed: () => _showDeleteBookConfirmDialog(context, book.id, t),
-                      icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                      label: Text(t('delete_btn')),
-                      style: TextButton.styleFrom(
-                        foregroundColor: Colors.redAccent,
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      ),
+                        IconButton(
+                          tooltip: t('edit_btn'),
+                          onPressed: () => _showAddEditBookDialog(context, kid, t, book: book),
+                          icon: Icon(
+                            Icons.edit_rounded,
+                            size: 20,
+                            color: AppColors.getThemeColorByIndex(
+                              kid.themeIndex,
+                              displayName: kid.displayName,
+                              avatarUrl: kid.avatarUrl,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: t('delete_btn'),
+                          onPressed: () => _showDeleteBookConfirmDialog(context, book.id, t),
+                          icon: const Icon(Icons.delete_outline_rounded, size: 20, color: Colors.redAccent),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -3434,6 +3532,9 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
     final formKey = GlobalKey<FormState>();
     final titleController = TextEditingController(text: book?.title ?? '');
     final authorController = TextEditingController(text: book?.author ?? '');
+    final totalPagesController = TextEditingController(
+      text: (book != null && book.totalPages > 0) ? '${book.totalPages}' : '',
+    );
     final notesController = TextEditingController(text: book?.notes ?? '');
     bool isRequired = book?.isRequired ?? false;
     final isDark = context.read<ThemeProvider>().isDarkMode;
@@ -3565,13 +3666,29 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
                       ),
                       const SizedBox(height: 16),
                       TextFormField(
+                        controller: totalPagesController,
+                        keyboardType: TextInputType.number,
+                        style: TextStyle(color: isDark ? Colors.white : AppColors.textDark, fontSize: 14),
+                        decoration: InputDecoration(
+                          labelText: 'Počet strán knihy (voliteľné)',
+                          hintText: 'napr. 180',
+                          labelStyle: TextStyle(color: isDark ? Colors.white60 : AppColors.textLight),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide(color: kidColor, width: 1.5),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
                         controller: notesController,
-                        minLines: 4,
-                        maxLines: 8,
+                        minLines: 3,
+                        maxLines: 6,
                         keyboardType: TextInputType.multiline,
                         style: TextStyle(color: isDark ? Colors.white : AppColors.textDark, fontSize: 14),
                         decoration: InputDecoration(
-                          labelText: t('book_notes_label'),
+                          labelText: '${t('book_notes_label')} (voliteľné)',
                           labelStyle: TextStyle(color: isDark ? Colors.white60 : AppColors.textLight),
                           alignLabelWithHint: true,
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
@@ -3580,12 +3697,6 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
                             borderSide: BorderSide(color: kidColor, width: 1.5),
                           ),
                         ),
-                        validator: (val) {
-                          if (val == null || val.trim().isEmpty) {
-                            return t('empty_notes_error');
-                          }
-                          return null;
-                        },
                       ),
                     ],
                   ),
@@ -3613,6 +3724,7 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
                         author: authorController.text.trim(),
                         notes: notesController.text.trim(),
                         isRequired: isRequired,
+                        totalPages: int.tryParse(totalPagesController.text.trim()) ?? 0,
                       )
                           .then((_) {
                         if (mounted) {
@@ -3681,6 +3793,54 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
       length: 3,
       child: Column(
         children: [
+          // Quick banner for PC Školička (Computer Literacy & Keyboard Trainer)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const PcLiteracyHubScreen()),
+                );
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  gradient: kidGradient,
+                  borderRadius: BorderRadius.circular(18),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(isDark ? 0.3 : 0.12),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: const Row(
+                  children: [
+                    Text('💻', style: TextStyle(fontSize: 26)),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'PC Školička – Práca s počítačom',
+                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14),
+                          ),
+                          Text(
+                            'Bezpečnosť na webe, skratky & tréning klávesnice (+body)',
+                            style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(Icons.arrow_forward_ios_rounded, color: Colors.white, size: 16),
+                  ],
+                ),
+              ),
+            ),
+          ),
           Container(
             margin: const EdgeInsets.symmetric(horizontal: 16),
             padding: const EdgeInsets.all(4),

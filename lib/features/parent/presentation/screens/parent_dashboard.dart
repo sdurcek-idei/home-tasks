@@ -30,6 +30,7 @@ import '../../../../core/services/notification_service.dart';
 import '../../../../core/services/app_launcher.dart';
 import '../../../book_diary/presentation/providers/book_diary_provider.dart';
 import '../../../book_diary/domain/entities/book_entity.dart';
+import '../../../book_diary/presentation/screens/book_detail_screen.dart';
 import '../../../../core/utils/print_helper.dart';
 import '../../../testing/presentation/screens/parent_testing_hub.dart';
 import '../../../exercise/presentation/providers/exercise_provider.dart';
@@ -2950,7 +2951,18 @@ class _ParentDashboardState extends State<ParentDashboard> with SingleTickerProv
             ),
           ),
           child: InkWell(
-            onTap: () => _showParentBookReaderDialog(context, book, child, t),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => BookDetailScreen(
+                    bookId: book.id,
+                    initialBook: book,
+                    isParentView: true,
+                    readerName: child.displayName,
+                  ),
+                ),
+              );
+            },
             child: Padding(
               padding: const EdgeInsets.all(16.0),
               child: Row(
@@ -2990,6 +3002,44 @@ class _ParentDashboardState extends State<ParentDashboard> with SingleTickerProv
                             fontStyle: FontStyle.italic,
                             fontWeight: FontWeight.w600,
                           ),
+                        ),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF10B981).withOpacity(0.14),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                '📅 Dnes: ${book.todayPagesRead} str. • Spolu: ${book.totalPages > 0 ? '${book.currentPage}/${book.totalPages}' : '${book.totalPagesLogged} str.'}',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF10B981),
+                                ),
+                              ),
+                            ),
+                            if (book.summaryRequested)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: Colors.orange.withOpacity(0.16),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Text(
+                                  '📝 Čaká obsah',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.orange,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ],
                     ),

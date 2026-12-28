@@ -11,16 +11,28 @@ class BookModel extends BookEntity {
     required super.notes,
     super.isRequired,
     required super.createdAt,
+    super.totalPages,
+    super.currentPage,
+    super.isFinished,
+    super.summaryRequested,
+    super.summaryRequestPrompt,
+    super.readingLogs,
   });
 
   static DateTime _parseDateTime(Object? val) {
     if (val is Timestamp) return val.toDate();
-    if (val is String) return DateTime.parse(val);
+    if (val is String) return DateTime.tryParse(val) ?? DateTime.now();
     if (val is DateTime) return val;
     return DateTime.now();
   }
 
   factory BookModel.fromMap(Map<String, Object?> map, String documentId) {
+    final rawLogs = map['readingLogs'] as List<dynamic>? ?? const [];
+    final logs = rawLogs
+        .whereType<Map>()
+        .map((e) => ReadingLogEntry.fromMap(Map<String, dynamic>.from(e)))
+        .toList();
+
     return BookModel(
       id: documentId,
       familyId: (map['familyId'] ?? '') as String,
@@ -30,6 +42,12 @@ class BookModel extends BookEntity {
       notes: (map['notes'] ?? '') as String,
       isRequired: (map['isRequired'] ?? false) as bool,
       createdAt: _parseDateTime(map['createdAt']),
+      totalPages: (map['totalPages'] as num? ?? 0).toInt(),
+      currentPage: (map['currentPage'] as num? ?? 0).toInt(),
+      isFinished: (map['isFinished'] ?? false) as bool,
+      summaryRequested: (map['summaryRequested'] ?? false) as bool,
+      summaryRequestPrompt: map['summaryRequestPrompt'] as String?,
+      readingLogs: logs,
     );
   }
 
@@ -42,6 +60,12 @@ class BookModel extends BookEntity {
       'notes': notes,
       'isRequired': isRequired,
       'createdAt': Timestamp.fromDate(createdAt),
+      'totalPages': totalPages,
+      'currentPage': currentPage,
+      'isFinished': isFinished,
+      'summaryRequested': summaryRequested,
+      'summaryRequestPrompt': summaryRequestPrompt,
+      'readingLogs': readingLogs.map((l) => l.toMap()).toList(),
     };
   }
 
@@ -54,6 +78,12 @@ class BookModel extends BookEntity {
       'notes': notes,
       'isRequired': isRequired,
       'createdAt': createdAt.toIso8601String(),
+      'totalPages': totalPages,
+      'currentPage': currentPage,
+      'isFinished': isFinished,
+      'summaryRequested': summaryRequested,
+      'summaryRequestPrompt': summaryRequestPrompt,
+      'readingLogs': readingLogs.map((l) => l.toMap()).toList(),
     };
   }
 
@@ -67,6 +97,12 @@ class BookModel extends BookEntity {
       notes: entity.notes,
       isRequired: entity.isRequired,
       createdAt: entity.createdAt,
+      totalPages: entity.totalPages,
+      currentPage: entity.currentPage,
+      isFinished: entity.isFinished,
+      summaryRequested: entity.summaryRequested,
+      summaryRequestPrompt: entity.summaryRequestPrompt,
+      readingLogs: entity.readingLogs,
     );
   }
 }

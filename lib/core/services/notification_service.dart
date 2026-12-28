@@ -12,9 +12,9 @@ class NotificationService {
   Stream<String> get notificationStream => _notificationStreamController.stream;
 
   Future<void> initialize() async {
-    if (AppConfig.useMockData) {
+    if (AppConfig.useMockData || kIsWeb) {
       if (kDebugMode) {
-        print("NotificationService: Initialized in Mock Mode.");
+        debugPrint("NotificationService: Skipped FCM init (Mock/Web mode).");
       }
       return;
     }
@@ -70,7 +70,7 @@ class NotificationService {
   }
 
   Future<void> subscribeToUserTopic(String userId) async {
-    if (AppConfig.useMockData) return;
+    if (AppConfig.useMockData || kIsWeb) return;
     try {
       await _fcm.subscribeToTopic('user_$userId');
     } catch (e) {
@@ -81,7 +81,7 @@ class NotificationService {
   }
 
   Future<void> unsubscribeFromUserTopic(String userId) async {
-    if (AppConfig.useMockData) return;
+    if (AppConfig.useMockData || kIsWeb) return;
     try {
       await _fcm.unsubscribeFromTopic('user_$userId');
     } catch (e) {
