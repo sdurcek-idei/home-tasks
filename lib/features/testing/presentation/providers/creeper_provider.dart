@@ -2,8 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../../core/services/app_config.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
-import '../../../auth/data/datasources/auth_service.dart';
 import '../../data/models/creeper_quest_model.dart';
+import '../../data/services/learning_progress_service.dart';
 
 class CreeperProvider with ChangeNotifier {
   List<CreeperQuestModel> _quests = [];
@@ -136,9 +136,11 @@ class CreeperProvider with ChangeNotifier {
     }
   }
 
-  /// Records a Creeper game win or explosion, atomically updating child points.
-  /// Returns the actual points delta (+rewardPoints, -penaltyPoints, or 0 if already completed replay).
-  Future<int> recordQuestResult({
+  /// Records a Creeper game win or explosion with High-Water Mark top-up points:
+  /// - Win: proportional score based on mistakes (0 mistakes = 100%, more mistakes = partial).
+  ///   Child earns ONLY the missing top-up points above their previous best.
+  /// - Once max rewardPoints is earned, all future replays are FREE PRACTICE with NO penalty!
+  Future<LearningAttemptResult> recordQuestResult({
     required String familyId,
     required String childId,
     required CreeperQuestModel quest,
@@ -146,109 +148,92 @@ class CreeperProvider with ChangeNotifier {
     required int totalMistakes,
     required AuthProvider authProvider,
   }) async {
-    int appliedDelta = 0;
+    final safeMaxMistakes = quest.maxMistakes > 0 ? quest.maxMistakes : 10;
+    final int attemptPoints = won
+        ? (((safeMaxMistakes - totalMistakes).clamp(1, safeMaxMistakes) / safeMaxMistakes) *
+                quest.rewardPoints)
+            .round()
+            .clamp(1, quest.rewardPoints)
+        : 0;
 
-    try {
-      if (quest.isDefaultPractice) {
-        // Practice quest: award/deduct points directly via transaction
-        final delta = won ? quest.rewardPoints : -quest.penaltyPoints;
-        appliedDelta = delta;
+    final result = await LearningProgressService.recordAttempt(
+      familyId: familyId,
+      childId: childId,
+      moduleId: 'creeper_${quest.id}',
+      moduleType: 'creeper',
+      attemptPoints: attemptPoints,
+      maxPoints: quest.rewardPoints,
+      failed: !won,
+      penaltyPoints: quest.penaltyPoints,
+      authProvider: authProvider,
+    );
 
+    // Update quest metadata (attempts, bestMistakes, status) for custom quests
+    if (!quest.isDefaultPractice) {
+      try {
         if (AppConfig.useMockData) {
-          AuthService.mockUpdateChildPoints(childId, delta);
-        } else {
-          final userRef = FirebaseFirestore.instance.collection('users').doc(childId);
-          await FirebaseFirestore.instance.runTransaction((transaction) async {
-            final userDoc = await transaction.get(userRef);
-            if (!userDoc.exists) return;
-            final currentPts = (userDoc.data()?['points'] as num? ?? 0).toInt();
-            final nextPts = (currentPts + delta) < 0 ? 0 : (currentPts + delta);
-            transaction.update(userRef, {'points': nextPts});
-          });
-        }
-        await authProvider.reloadCurrentUser();
-        return appliedDelta;
-      }
-
-      if (AppConfig.useMockData) {
-        final idx = _mockQuests.indexWhere((q) => q.id == quest.id);
-        if (idx != -1) {
-          final current = _mockQuests[idx];
-          final wasAlreadyCompleted = current.status == 'completed';
-          final nextBest = (current.bestMistakes == null || totalMistakes < current.bestMistakes!)
-              ? totalMistakes
-              : current.bestMistakes;
-
-          if (won && !wasAlreadyCompleted) {
-            appliedDelta = current.rewardPoints;
-            AuthService.mockUpdateChildPoints(childId, appliedDelta);
-          } else if (!won && !wasAlreadyCompleted) {
-            appliedDelta = -current.penaltyPoints;
-            AuthService.mockUpdateChildPoints(childId, appliedDelta);
+          final idx = _mockQuests.indexWhere((q) => q.id == quest.id);
+          if (idx != -1) {
+            final current = _mockQuests[idx];
+            final nextBest = (current.bestMistakes == null || totalMistakes < current.bestMistakes!)
+                ? totalMistakes
+                : current.bestMistakes;
+            _mockQuests[idx] = current.copyWith(
+              status: result.isNowMaxed ? 'completed' : current.status,
+              attempts: current.attempts + 1,
+              bestMistakes: won ? nextBest : current.bestMistakes,
+              completedAt: result.isNowMaxed ? DateTime.now() : current.completedAt,
+            );
+            _quests = _mockQuests
+                .where((q) => q.childId == childId || q.childId == 'all')
+                .toList();
+            notifyListeners();
           }
-
-          _mockQuests[idx] = current.copyWith(
-            status: won ? 'completed' : current.status,
-            attempts: current.attempts + 1,
-            bestMistakes: won ? nextBest : current.bestMistakes,
-            completedAt: won ? DateTime.now() : current.completedAt,
-          );
-          _quests = _mockQuests
-              .where((q) => q.childId == childId || q.childId == 'all')
-              .toList();
-          notifyListeners();
+        } else {
+          final questRef = FirebaseFirestore.instance
+              .collection('families')
+              .doc(familyId)
+              .collection('creeper_quests')
+              .doc(quest.id);
+          final updates = <String, dynamic>{
+            'attempts': FieldValue.increment(1),
+          };
+          if (result.isNowMaxed) {
+            updates['status'] = 'completed';
+            updates['completedAt'] = Timestamp.now();
+          }
+          if (won && (quest.bestMistakes == null || totalMistakes < quest.bestMistakes!)) {
+            updates['bestMistakes'] = totalMistakes;
+          }
+          await questRef.update(updates);
+          await loadQuestsForChild(familyId, childId);
         }
-      } else {
-        final questRef = FirebaseFirestore.instance
+      } catch (e) {
+        debugPrint('Failed to update Creeper quest metadata: $e');
+      }
+    }
+
+    return result;
+  }
+
+  /// Parent resets a Creeper quest's earned points back to 0 so kids can earn points again.
+  Future<void> resetQuestProgress(String familyId, CreeperQuestModel quest) async {
+    await LearningProgressService.resetModuleProgress(
+      familyId: familyId,
+      moduleId: 'creeper_${quest.id}',
+    );
+    if (!quest.isDefaultPractice && !AppConfig.useMockData) {
+      try {
+        await FirebaseFirestore.instance
             .collection('families')
             .doc(familyId)
             .collection('creeper_quests')
-            .doc(quest.id);
-        final userRef = FirebaseFirestore.instance.collection('users').doc(childId);
-
-        await FirebaseFirestore.instance.runTransaction((transaction) async {
-          final qSnap = await transaction.get(questRef);
-          if (!qSnap.exists) return;
-          final qData = qSnap.data()!;
-          final wasAlreadyCompleted = (qData['status'] as String? ?? 'pending') == 'completed';
-          final currentAttempts = (qData['attempts'] as num? ?? 0).toInt();
-          final currentBest = (qData['bestMistakes'] as num?)?.toInt();
-
-          final uSnap = await transaction.get(userRef);
-
-          final updates = <String, dynamic>{
-            'attempts': currentAttempts + 1,
-          };
-
-          if (won) {
-            updates['status'] = 'completed';
-            if (!wasAlreadyCompleted) {
-              updates['completedAt'] = Timestamp.now();
-            }
-            if (currentBest == null || totalMistakes < currentBest) {
-              updates['bestMistakes'] = totalMistakes;
-            }
-          }
-
-          transaction.update(questRef, updates);
-
-          if (!wasAlreadyCompleted && uSnap.exists) {
-            final currentPts = (uSnap.data()?['points'] as num? ?? 0).toInt();
-            final delta = won ? quest.rewardPoints : -quest.penaltyPoints;
-            final nextPts = (currentPts + delta) < 0 ? 0 : (currentPts + delta);
-            transaction.update(userRef, {'points': nextPts});
-            appliedDelta = delta;
-          }
-        });
-
-        await loadQuestsForChild(familyId, childId);
+            .doc(quest.id)
+            .update({'status': 'pending'});
+        await loadQuestsForParent(familyId);
+      } catch (e) {
+        debugPrint('Failed to reset Creeper quest status: $e');
       }
-
-      await authProvider.reloadCurrentUser();
-    } catch (e) {
-      debugPrint('Failed to record Creeper quest result: $e');
     }
-
-    return appliedDelta;
   }
 }

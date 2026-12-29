@@ -9,6 +9,7 @@ import '../../../../core/providers/language_provider.dart';
 import '../../../../core/providers/theme_provider.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/models/creeper_quest_model.dart';
+import '../../data/services/learning_progress_service.dart';
 import '../providers/creeper_provider.dart';
 
 class CreeperGameScreen extends StatefulWidget {
@@ -30,7 +31,7 @@ class _CreeperGameScreenState extends State<CreeperGameScreen> with TickerProvid
   bool _isWordSolved = false;
   bool _isQuestFinished = false;
   bool _hasExploded = false;
-  int _appliedPointsDelta = 0;
+  LearningAttemptResult? _attemptResult;
   bool _isSavingResult = false;
 
   late AnimationController _shakeController;
@@ -141,9 +142,9 @@ class _CreeperGameScreenState extends State<CreeperGameScreen> with TickerProvid
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
       final creeperProvider = Provider.of<CreeperProvider>(context, listen: false);
       final user = authProvider.currentUser;
-      if (user != null) {
+      if (user != null && !user.isParent) {
         final familyId = user.familyId ?? user.parentId ?? user.uid;
-        final delta = await creeperProvider.recordQuestResult(
+        final result = await creeperProvider.recordQuestResult(
           familyId: familyId,
           childId: user.uid,
           quest: widget.quest,
@@ -153,7 +154,7 @@ class _CreeperGameScreenState extends State<CreeperGameScreen> with TickerProvid
         );
         if (mounted) {
           setState(() {
-            _appliedPointsDelta = delta;
+            _attemptResult = result;
             _isSavingResult = false;
           });
         }
@@ -177,7 +178,7 @@ class _CreeperGameScreenState extends State<CreeperGameScreen> with TickerProvid
       _isWordSolved = false;
       _isQuestFinished = false;
       _hasExploded = false;
-      _appliedPointsDelta = 0;
+      _attemptResult = null;
       _isSavingResult = false;
     });
   }
@@ -723,22 +724,43 @@ class _CreeperGameScreenState extends State<CreeperGameScreen> with TickerProvid
               const SizedBox(height: 18),
               if (_isSavingResult)
                 CircularProgressIndicator(color: accent)
-              else
+              else if (_attemptResult != null)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                   decoration: BoxDecoration(
                     color: accent.withOpacity(0.15),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: accent.withOpacity(0.4)),
                   ),
-                  child: Text(
-                    _appliedPointsDelta > 0
-                        ? '🪙 +$_appliedPointsDelta ${isSk ? 'bodov pripísaných!' : 'points earned!'}'
-                        : (_appliedPointsDelta < 0
-                            ? '💥 $_appliedPointsDelta ${isSk ? 'bodov (výbuch Creepera)' : 'points (explosion)'}'
-                            : (isSk ? '✅ Výzva už bola splnená (tréning bez zmeny bodov)' : '✅ Already completed (practice mode)')),
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: accent),
-                    textAlign: TextAlign.center,
+                  child: Column(
+                    children: [
+                      Text(
+                        _attemptResult!.pointsDelta > 0
+                            ? '🪙 +${_attemptResult!.pointsDelta} ${isSk ? 'nových bodov pripísaných!' : 'new points earned!'}'
+                            : (_attemptResult!.pointsDelta < 0
+                                ? '💥 ${_attemptResult!.pointsDelta} ${isSk ? 'bodov (výbuch Creepera)' : 'points (explosion)'}'
+                                : (_attemptResult!.wasAlreadyMaxed
+                                    ? (isSk ? '✅ Plný počet už máš – voľný tréning bez postihu!' : '✅ Max points reached – free practice!')
+                                    : (isSk
+                                        ? 'ℹ️ Nezlepšil/a si svoje maximum (${_attemptResult!.newEarned}/${_attemptResult!.maxPoints} b.)'
+                                        : 'ℹ️ Best remains ${_attemptResult!.newEarned}/${_attemptResult!.maxPoints} pts'))),
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: accent),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _attemptResult!.remainingPoints > 0
+                            ? (isSk
+                                ? 'Spolu získané: ${_attemptResult!.newEarned} / ${_attemptResult!.maxPoints} b. (ešte môžeš získať +${_attemptResult!.remainingPoints} b.)'
+                                : 'Total earned: ${_attemptResult!.newEarned} / ${_attemptResult!.maxPoints} pts (+${_attemptResult!.remainingPoints} left)')
+                            : (isSk
+                                ? 'Spolu získané: ${_attemptResult!.newEarned} / ${_attemptResult!.maxPoints} b. 🎉'
+                                : 'Total earned: ${_attemptResult!.newEarned} / ${_attemptResult!.maxPoints} pts 🎉'),
+                        style: TextStyle(fontSize: 12, color: subTextColor, fontWeight: FontWeight.w600),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
                   ),
                 ),
               const SizedBox(height: 22),

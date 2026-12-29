@@ -967,6 +967,21 @@ class _ParentTestingHubState extends State<ParentTestingHub> with SingleTickerPr
                                   ],
                                 ),
                               ),
+                              IconButton(
+                                tooltip: isSk ? 'Resetovať body výzvy' : 'Reset quest points',
+                                icon: const Icon(Icons.restart_alt_rounded, color: Colors.orange, size: 20),
+                                onPressed: () async {
+                                  await creeperProvider.resetQuestProgress(widget.familyId, q);
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text('🔄 Body pre „${q.title}“ boli resetované.'),
+                                        backgroundColor: const Color(0xFF10B981),
+                                      ),
+                                    );
+                                  }
+                                },
+                              ),
                               if (!q.isDefaultPractice)
                                 IconButton(
                                   icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent, size: 20),

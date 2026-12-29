@@ -1,22 +1,88 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:confetti/confetti.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/constants/colors.dart';
 import '../../../../core/providers/theme_provider.dart';
-import '../../../../core/services/app_config.dart';
-import '../../../auth/data/datasources/auth_service.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/models/pc_literacy_data.dart';
+import '../../data/services/learning_progress_service.dart';
 
-class PcLiteracyHubScreen extends StatelessWidget {
+class PcLiteracyHubScreen extends StatefulWidget {
   const PcLiteracyHubScreen({super.key});
+
+  @override
+  State<PcLiteracyHubScreen> createState() => _PcLiteracyHubScreenState();
+}
+
+class _PcLiteracyHubScreenState extends State<PcLiteracyHubScreen> {
+  Map<String, int> _earnedPoints = {};
+  bool _isLoadingProgress = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadProgress());
+  }
+
+  Future<void> _loadProgress() async {
+    final user = Provider.of<AuthProvider>(context, listen: false).currentUser;
+    if (user == null || user.isParent) return;
+    final familyId = user.familyId ?? user.parentId ?? user.uid;
+    if (mounted) setState(() => _isLoadingProgress = true);
+    final map = await LearningProgressService.loadEarnedPointsForChild(
+      familyId: familyId,
+      childId: user.uid,
+    );
+    if (mounted) {
+      setState(() {
+        _earnedPoints = map;
+        _isLoadingProgress = false;
+      });
+    }
+  }
+
+  Future<void> _resetSingleModule(PcLiteracyModule module) async {
+    final user = Provider.of<AuthProvider>(context, listen: false).currentUser;
+    if (user == null) return;
+    final familyId = user.familyId ?? user.uid;
+    await LearningProgressService.resetModuleProgress(
+      familyId: familyId,
+      moduleId: module.id,
+    );
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('🔄 Body modulu „${module.title}“ boli resetované pre deti.'),
+          backgroundColor: const Color(0xFF10B981),
+        ),
+      );
+    }
+  }
+
+  Future<void> _resetAllPcModules() async {
+    final user = Provider.of<AuthProvider>(context, listen: false).currentUser;
+    if (user == null) return;
+    final familyId = user.familyId ?? user.uid;
+    await LearningProgressService.resetAllProgressForFamily(
+      familyId: familyId,
+      moduleType: 'pc',
+    );
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('🔄 Všetky PC testy boli resetované – deti za ne môžu znova zbierať body.'),
+          backgroundColor: Color(0xFF10B981),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final isDark = context.watch<ThemeProvider>().isDarkMode;
     final user = context.watch<AuthProvider>().currentUser;
+    final isParent = user?.isParent ?? false;
     final profileGradient = AppColors.getThemeGradientByIndex(
       user?.themeIndex,
       displayName: user?.displayName,
@@ -55,44 +121,73 @@ class PcLiteracyHubScreen extends StatelessWidget {
             ),
           ],
         ),
+        actions: [
+          if (isParent)
+            IconButton(
+              icon: const Icon(Icons.restart_alt_rounded, color: Colors.white),
+              tooltip: 'Resetovať body všetkých PC modulov',
+              onPressed: _resetAllPcModules,
+            ),
+        ],
       ),
       body: SafeArea(
-        child: ListView(
-          padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(context).padding.bottom + 24),
-          children: [
-            Text(
-              '🧠 Kvízy: Práca s počítačom a bezpečnosť',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: textColor),
-            ),
-            const SizedBox(height: 10),
-            ...quizModules.map((m) => _buildModuleCard(
-                  context: context,
-                  module: m,
-                  isDark: isDark,
-                  cardBg: cardBg,
-                  borderColor: borderColor,
-                  textColor: textColor,
-                  subTextColor: subTextColor,
-                  accentColor: profileColor,
-                )),
-            const SizedBox(height: 18),
-            Text(
-              '⌨️ Tréning písania na klávesnici (Pre tablety s klávesnicou)',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: textColor),
-            ),
-            const SizedBox(height: 10),
-            ...typingModules.map((m) => _buildModuleCard(
-                  context: context,
-                  module: m,
-                  isDark: isDark,
-                  cardBg: cardBg,
-                  borderColor: borderColor,
-                  textColor: textColor,
-                  subTextColor: subTextColor,
-                  accentColor: const Color(0xFF10B981),
-                )),
-          ],
-        ),
+        child: _isLoadingProgress
+            ? Center(child: CircularProgressIndicator(color: profileColor))
+            : ListView(
+                padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(context).padding.bottom + 24),
+                children: [
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 14),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: profileColor.withOpacity(isDark ? 0.14 : 0.08),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: profileColor.withOpacity(0.3)),
+                    ),
+                    child: Text(
+                      isParent
+                          ? '💡 Každý modul má maximálny limit bodov. Deti môžu pri oprave získať len chýbajúce body a potom trénovať zadarmo, kým modul neresetuješ.'
+                          : '💡 Za každý test môžeš získať plný počet bodov. Ak získaš menej, nabudúce si vieš doplniť chýbajúce body a potom trénovať zadarmo bez postihu!',
+                      style: TextStyle(fontSize: 12, color: textColor, fontWeight: FontWeight.w600, height: 1.35),
+                    ),
+                  ),
+                  Text(
+                    '🧠 Kvízy: Práca s počítačom a bezpečnosť',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: textColor),
+                  ),
+                  const SizedBox(height: 10),
+                  ...quizModules.map((m) => _buildModuleCard(
+                        context: context,
+                        module: m,
+                        earned: _earnedPoints[m.id] ?? 0,
+                        isParent: isParent,
+                        isDark: isDark,
+                        cardBg: cardBg,
+                        borderColor: borderColor,
+                        textColor: textColor,
+                        subTextColor: subTextColor,
+                        accentColor: profileColor,
+                      )),
+                  const SizedBox(height: 18),
+                  Text(
+                    '⌨️ Tréning písania na klávesnici (Pre tablety s klávesnicou)',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: textColor),
+                  ),
+                  const SizedBox(height: 10),
+                  ...typingModules.map((m) => _buildModuleCard(
+                        context: context,
+                        module: m,
+                        earned: _earnedPoints[m.id] ?? 0,
+                        isParent: isParent,
+                        isDark: isDark,
+                        cardBg: cardBg,
+                        borderColor: borderColor,
+                        textColor: textColor,
+                        subTextColor: subTextColor,
+                        accentColor: const Color(0xFF10B981),
+                      )),
+                ],
+              ),
       ),
     );
   }
@@ -100,6 +195,8 @@ class PcLiteracyHubScreen extends StatelessWidget {
   Widget _buildModuleCard({
     required BuildContext context,
     required PcLiteracyModule module,
+    required int earned,
+    required bool isParent,
     required bool isDark,
     required Color cardBg,
     required Color borderColor,
@@ -107,23 +204,36 @@ class PcLiteracyHubScreen extends StatelessWidget {
     required Color subTextColor,
     required Color accentColor,
   }) {
+    final isMaxed = !isParent && earned >= module.rewardPoints;
+    final badgeText = isParent
+        ? '🪙 max ${module.rewardPoints} b.'
+        : (isMaxed
+            ? '✅ ${module.rewardPoints}/${module.rewardPoints} b.'
+            : (earned > 0
+                ? '🪙 $earned/${module.rewardPoints} b.'
+                : '🪙 +${module.rewardPoints} b.'));
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: cardBg,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: borderColor),
+        border: Border.all(
+          color: isMaxed ? const Color(0xFF10B981).withOpacity(0.55) : borderColor,
+          width: isMaxed ? 1.5 : 1,
+        ),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
-        onTap: () {
-          Navigator.of(context).push(
+        onTap: () async {
+          await Navigator.of(context).push(
             MaterialPageRoute(
               builder: (_) => module.category == 'typing'
                   ? PcTypingTrainerScreen(module: module)
                   : PcQuizScreen(module: module),
             ),
           );
+          await _loadProgress();
         },
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -150,8 +260,8 @@ class PcLiteracyHubScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      module.subtitle,
-                      style: TextStyle(fontSize: 12, color: subTextColor),
+                      isMaxed ? 'Voľný tréning (plný počet bodov získaný)' : module.subtitle,
+                      style: TextStyle(fontSize: 12, color: isMaxed ? const Color(0xFF10B981) : subTextColor),
                     ),
                   ],
                 ),
@@ -164,38 +274,23 @@ class PcLiteracyHubScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  '🪙 +${module.rewardPoints} b.',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF10B981)),
+                  badgeText,
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF10B981)),
                 ),
               ),
+              if (isParent) ...[
+                const SizedBox(width: 4),
+                IconButton(
+                  tooltip: 'Resetovať body tohto modulu',
+                  icon: const Icon(Icons.restart_alt_rounded, size: 20, color: Colors.orange),
+                  onPressed: () => _resetSingleModule(module),
+                ),
+              ],
             ],
           ),
         ),
       ),
     );
-  }
-}
-
-Future<void> _awardPcLiteracyPoints(BuildContext context, int points) async {
-  final authProvider = Provider.of<AuthProvider>(context, listen: false);
-  final user = authProvider.currentUser;
-  if (user == null || user.isParent || points <= 0) return;
-
-  try {
-    if (AppConfig.useMockData) {
-      AuthService.mockUpdateChildPoints(user.uid, points);
-    } else {
-      final userRef = FirebaseFirestore.instance.collection('users').doc(user.uid);
-      await FirebaseFirestore.instance.runTransaction((transaction) async {
-        final snap = await transaction.get(userRef);
-        if (!snap.exists) return;
-        final currentPts = (snap.data()?['points'] as num? ?? 0).toInt();
-        transaction.update(userRef, {'points': currentPts + points});
-      });
-    }
-    await authProvider.reloadCurrentUser();
-  } catch (e) {
-    debugPrint('Failed to award PC literacy points: $e');
   }
 }
 
@@ -213,6 +308,7 @@ class _PcQuizScreenState extends State<PcQuizScreen> {
   int _correctCount = 0;
   int? _selectedOption;
   bool _isFinished = false;
+  LearningAttemptResult? _attemptResult;
   late ConfettiController _confetti;
 
   @override
@@ -247,13 +343,36 @@ class _PcQuizScreenState extends State<PcQuizScreen> {
         _selectedOption = null;
       });
     } else {
-      final passed = _correctCount >= (widget.module.questions.length * 0.6).ceil();
-      if (passed) {
+      final totalQ = widget.module.questions.length;
+      final attemptPoints = totalQ == 0
+          ? 0
+          : ((_correctCount / totalQ) * widget.module.rewardPoints).round();
+
+      final authProvider = Provider.of<AuthProvider>(context, listen: false);
+      final user = authProvider.currentUser;
+      LearningAttemptResult? result;
+
+      if (user != null && !user.isParent) {
+        final familyId = user.familyId ?? user.parentId ?? user.uid;
+        result = await LearningProgressService.recordAttempt(
+          familyId: familyId,
+          childId: user.uid,
+          moduleId: widget.module.id,
+          moduleType: 'pc',
+          attemptPoints: attemptPoints,
+          maxPoints: widget.module.rewardPoints,
+          authProvider: authProvider,
+        );
+      }
+
+      if (attemptPoints > 0) {
         _confetti.play();
-        await _awardPcLiteracyPoints(context, widget.module.rewardPoints);
       }
       if (mounted) {
-        setState(() => _isFinished = true);
+        setState(() {
+          _attemptResult = result;
+          _isFinished = true;
+        });
       }
     }
   }
@@ -282,7 +401,7 @@ class _PcQuizScreenState extends State<PcQuizScreen> {
     final q = widget.module.questions[_index];
     final isAnswered = _selectedOption != null;
     final isRight = _selectedOption == q.correctIndex;
-    final passed = _correctCount >= (widget.module.questions.length * 0.6).ceil();
+    final res = _attemptResult;
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -307,17 +426,22 @@ class _PcQuizScreenState extends State<PcQuizScreen> {
                           color: cardBg,
                           borderRadius: BorderRadius.circular(28),
                           border: Border.all(
-                            color: (passed ? const Color(0xFF10B981) : Colors.orange).withOpacity(0.5),
+                            color: const Color(0xFF10B981).withOpacity(0.5),
                             width: 1.5,
                           ),
                         ),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(passed ? '🏆' : '💪', style: const TextStyle(fontSize: 64)),
+                            Text(
+                              _correctCount == widget.module.questions.length ? '🏆' : '🌟',
+                              style: const TextStyle(fontSize: 64),
+                            ),
                             const SizedBox(height: 12),
                             Text(
-                              passed ? 'Skvelá práca! Test splnený!' : 'Skús to ešte raz!',
+                              _correctCount == widget.module.questions.length
+                                  ? 'Perfektné! 100 % správne!'
+                                  : 'Test dokončený!',
                               style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: textColor),
                               textAlign: TextAlign.center,
                             ),
@@ -326,17 +450,40 @@ class _PcQuizScreenState extends State<PcQuizScreen> {
                               'Správne odpovede: $_correctCount z ${widget.module.questions.length}',
                               style: TextStyle(fontSize: 15, color: subTextColor, fontWeight: FontWeight.w700),
                             ),
-                            if (passed && user != null && !user.isParent) ...[
+                            if (res != null) ...[
                               const SizedBox(height: 14),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF10B981).withOpacity(0.15),
-                                  borderRadius: BorderRadius.circular(14),
+                                  color: const Color(0xFF10B981).withOpacity(0.14),
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(color: const Color(0xFF10B981).withOpacity(0.35)),
                                 ),
-                                child: Text(
-                                  '🪙 +${widget.module.rewardPoints} bodov pripísaných!',
-                                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Color(0xFF10B981)),
+                                child: Column(
+                                  children: [
+                                    Text(
+                                      res.pointsDelta > 0
+                                          ? '🪙 Pripísané nové body: +${res.pointsDelta} b.'
+                                          : (res.wasAlreadyMaxed
+                                              ? '✅ Plný počet už máš – voľný tréning bez postihu'
+                                              : 'ℹ️ Nezlepšil/a si svoje maximum (${res.newEarned}/${res.maxPoints} b.)'),
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w900,
+                                        color: Color(0xFF10B981),
+                                      ),
+                                      textAlign: TextAlign.center,
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      res.remainingPoints > 0
+                                          ? 'Celkovo získané: ${res.newEarned} / ${res.maxPoints} b. (ešte môžeš získať +${res.remainingPoints} b.)'
+                                          : 'Celkovo získané: ${res.newEarned} / ${res.maxPoints} b. 🎉',
+                                      style: TextStyle(fontSize: 12, color: subTextColor, fontWeight: FontWeight.w600),
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
@@ -500,6 +647,7 @@ class _PcTypingTrainerScreenState extends State<PcTypingTrainerScreen> {
   final TextEditingController _controller = TextEditingController();
   final FocusNode _focusNode = FocusNode();
   bool _isFinished = false;
+  LearningAttemptResult? _attemptResult;
   late ConfettiController _confetti;
 
   @override
@@ -534,9 +682,26 @@ class _PcTypingTrainerScreenState extends State<PcTypingTrainerScreen> {
         _focusNode.requestFocus();
       } else {
         _confetti.play();
-        await _awardPcLiteracyPoints(context, widget.module.rewardPoints);
+        final authProvider = Provider.of<AuthProvider>(context, listen: false);
+        final user = authProvider.currentUser;
+        LearningAttemptResult? result;
+        if (user != null && !user.isParent) {
+          final familyId = user.familyId ?? user.parentId ?? user.uid;
+          result = await LearningProgressService.recordAttempt(
+            familyId: familyId,
+            childId: user.uid,
+            moduleId: widget.module.id,
+            moduleType: 'pc',
+            attemptPoints: widget.module.rewardPoints,
+            maxPoints: widget.module.rewardPoints,
+            authProvider: authProvider,
+          );
+        }
         if (mounted) {
-          setState(() => _isFinished = true);
+          setState(() {
+            _attemptResult = result;
+            _isFinished = true;
+          });
         }
       }
     }
@@ -565,6 +730,7 @@ class _PcTypingTrainerScreenState extends State<PcTypingTrainerScreen> {
 
     final target = widget.module.typingPrompts[_index];
     final typed = _controller.text;
+    final res = _attemptResult;
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -600,7 +766,7 @@ class _PcTypingTrainerScreenState extends State<PcTypingTrainerScreen> {
                               style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: textColor),
                               textAlign: TextAlign.center,
                             ),
-                            if (user != null && !user.isParent) ...[
+                            if (res != null) ...[
                               const SizedBox(height: 14),
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -609,8 +775,11 @@ class _PcTypingTrainerScreenState extends State<PcTypingTrainerScreen> {
                                   borderRadius: BorderRadius.circular(14),
                                 ),
                                 child: Text(
-                                  '🪙 +${widget.module.rewardPoints} bodov pripísaných!',
-                                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Color(0xFF10B981)),
+                                  res.pointsDelta > 0
+                                      ? '🪙 +${res.pointsDelta} bodov pripísaných!'
+                                      : '✅ Plný počet (${res.maxPoints}/${res.maxPoints} b.) už máš – voľný tréning!',
+                                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF10B981)),
+                                  textAlign: TextAlign.center,
                                 ),
                               ),
                             ],

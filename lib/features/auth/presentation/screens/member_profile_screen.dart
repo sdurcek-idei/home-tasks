@@ -1769,12 +1769,16 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
                               if (deleteLearningData) {
                                 final testsSnap = await db.collection('families').doc(familyId).collection('tests').get();
                                 final creeperSnap = await db.collection('families').doc(familyId).collection('creeper_quests').get();
+                                final progressSnap = await db.collection('families').doc(familyId).collection('learning_progress').get();
                                 final booksSnap = await db.collection('book_diary').where('familyId', isEqualTo: familyId).get();
                                 final batch = db.batch();
                                 for (final doc in testsSnap.docs) {
                                   batch.delete(doc.reference);
                                 }
                                 for (final doc in creeperSnap.docs) {
+                                  batch.delete(doc.reference);
+                                }
+                                for (final doc in progressSnap.docs) {
                                   batch.delete(doc.reference);
                                 }
                                 for (final doc in booksSnap.docs) {

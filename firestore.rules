@@ -22,6 +22,9 @@ service cloud.firestore {
       match /creeper_quests/{questId} {
         allow read, write: if true;
       }
+      match /learning_progress/{progressId} {
+        allow read, write: if true;
+      }
       match /ai_agent_chats/{chatId} {
         allow read, write: if true;
       }
