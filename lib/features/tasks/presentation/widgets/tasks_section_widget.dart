@@ -1761,6 +1761,24 @@ class _TasksSectionWidgetState extends State<TasksSectionWidget> {
       },
     ];
 
+    final childModes = [
+      ...modes,
+      {
+        'id': 'kindergarten',
+        'icon': '🧸',
+        'title': isSk ? 'Škôlka' : 'Kindergarten',
+        'desc': isSk ? 'Zjednodušený režim (úlohy, odmeny, rozcvička)' : 'Simplified mode (tasks, rewards, workout)',
+        'color': const Color(0xFF10B981),
+      },
+      {
+        'id': 'baby',
+        'icon': '👶',
+        'title': isSk ? 'Nemluvňa' : 'Baby',
+        'desc': isSk ? 'Bez bodov a bez úloh' : 'No points and no tasks',
+        'color': const Color(0xFFEC4899),
+      },
+    ];
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -1989,58 +2007,54 @@ class _TasksSectionWidgetState extends State<TasksSectionWidget> {
                                 ),
                                 const SizedBox(height: 10),
 
-                                // Compact mode pills for this child
-                                Row(
-                                  children: modes.map((m) {
+                                // Compact mode pills for this child (includes Škôlka & Nemluvňa)
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: childModes.map((m) {
                                     final modeId = m['id'] as String;
                                     final icon = m['icon'] as String;
                                     final title = m['title'] as String;
                                     final color = m['color'] as Color;
                                     final isSelected = childMode == modeId;
 
-                                    return Expanded(
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 2),
-                                        child: InkWell(
-                                          onTap: () {
-                                            auth.updateDayModeForChild(child.uid, modeId);
-                                          },
+                                    return InkWell(
+                                      onTap: () {
+                                        auth.updateDayModeForChild(child.uid, modeId);
+                                      },
+                                      borderRadius: BorderRadius.circular(10),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                        decoration: BoxDecoration(
+                                          color: isSelected ? color : (isDark ? Colors.white.withOpacity(0.06) : Colors.white),
                                           borderRadius: BorderRadius.circular(10),
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(vertical: 8),
-                                            decoration: BoxDecoration(
-                                              color: isSelected ? color : (isDark ? Colors.white.withOpacity(0.06) : Colors.white),
-                                              borderRadius: BorderRadius.circular(10),
-                                              border: Border.all(
-                                                color: isSelected ? color : (isDark ? Colors.white12 : Colors.grey.shade300),
-                                              ),
-                                              boxShadow: isSelected
-                                                  ? [
-                                                      BoxShadow(
-                                                        color: color.withOpacity(0.35),
-                                                        blurRadius: 4,
-                                                        offset: const Offset(0, 2),
-                                                      ),
-                                                    ]
-                                                  : [],
-                                            ),
-                                            child: Column(
-                                              children: [
-                                                Text(icon, style: const TextStyle(fontSize: 14)),
-                                                const SizedBox(height: 2),
-                                                Text(
-                                                  title.split(' ').first,
-                                                  style: TextStyle(
-                                                    fontSize: 10,
-                                                    fontWeight: FontWeight.bold,
-                                                    color: isSelected ? Colors.white : (isDark ? Colors.white70 : const Color(0xFF334155)),
-                                                  ),
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
-                                                ),
-                                              ],
-                                            ),
+                                          border: Border.all(
+                                            color: isSelected ? color : (isDark ? Colors.white12 : Colors.grey.shade300),
                                           ),
+                                          boxShadow: isSelected
+                                              ? [
+                                                  BoxShadow(
+                                                    color: color.withOpacity(0.35),
+                                                    blurRadius: 4,
+                                                    offset: const Offset(0, 2),
+                                                  ),
+                                                ]
+                                              : [],
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(icon, style: const TextStyle(fontSize: 13)),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              title.split(' ').first,
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.bold,
+                                                color: isSelected ? Colors.white : (isDark ? Colors.white70 : const Color(0xFF334155)),
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
                                     );

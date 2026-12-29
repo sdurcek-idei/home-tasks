@@ -198,7 +198,7 @@ class _ParentDashboardState extends State<ParentDashboard> with SingleTickerProv
     if (parent != null && !taskProvider.isLoading) {
       final familyId = parent.familyId ?? parent.uid;
       final dayMode = authProvider.dayMode;
-      final children = authProvider.children;
+      final children = authProvider.activeTaskChildren;
       final syncSig =
           "$familyId|$dayMode|${children.map((c) => '${c.uid}:${c.themeIndex}:${c.displayName}').join(',')}|${tasks.map((t) => '${t.id}:${t.getStatusForDate(todayStr).name}:${t.title}:${t.points}').join(',')}";
       if (_lastWidgetSyncSignature != syncSig) {

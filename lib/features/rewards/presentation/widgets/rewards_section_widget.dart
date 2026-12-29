@@ -326,12 +326,16 @@ class _RewardsSectionWidgetState extends State<RewardsSectionWidget> {
           const SizedBox(height: 10),
           SizedBox(
             height: 58,
-            child: ListView.separated(
+            child: Builder(
+              builder: (context) {
+                final auth = Provider.of<AuthProvider>(context, listen: false);
+                final visibleChildren = children.where((c) => !auth.isChildBaby(c.uid)).toList();
+                return ListView.separated(
               scrollDirection: Axis.horizontal,
-              itemCount: children.length,
+              itemCount: visibleChildren.length,
               separatorBuilder: (_, __) => const SizedBox(width: 10),
               itemBuilder: (context, index) {
-                final child = children[index];
+                final child = visibleChildren[index];
                 final isSelf = child.uid == widget.currentUser.uid;
                 final avatar = _get3dAvatarPath(child);
 
@@ -461,6 +465,8 @@ class _RewardsSectionWidgetState extends State<RewardsSectionWidget> {
                     ],
                   ),
                 );
+              },
+            );
               },
             ),
           ),

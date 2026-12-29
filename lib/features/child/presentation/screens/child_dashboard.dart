@@ -659,6 +659,91 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
       avatarUrl: kid.avatarUrl,
     );
 
+    final childMode = authProvider.getDayModeForChild(kid.uid);
+    final isBabyMode = childMode == 'baby';
+    final isKindergartenMode = childMode == 'kindergarten';
+
+    if (isBabyMode) {
+      return Scaffold(
+        backgroundColor: isDark ? const Color(0xFF0D0F18) : const Color(0xFFF8FAFC),
+        appBar: AppBar(
+          titleSpacing: 12,
+          title: Row(
+            children: [
+              AvatarWidget(avatarUrl: kid.avatarUrl, radius: 18),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  "${t('hi_kid')}${kid.displayName}! 👶",
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.white),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          flexibleSpace: Container(decoration: BoxDecoration(gradient: kidGradient)),
+          actions: [
+            _buildThemeToggle(context),
+            IconButton(
+              icon: const Icon(Icons.logout_rounded, color: Colors.white),
+              onPressed: () async {
+                await authProvider.logout();
+                if (context.mounted) {
+                  Navigator.of(context).pushAndRemoveUntil(
+                    MaterialPageRoute(builder: (_) => const FamilyLoginScreen()),
+                    (route) => false,
+                  );
+                }
+              },
+              tooltip: t('switch_profile_tooltip'),
+            ),
+          ],
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Container(
+              padding: const EdgeInsets.all(28),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(color: isDark ? Colors.white.withOpacity(0.14) : Colors.pink.shade100),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('👶💕', style: TextStyle(fontSize: 64)),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Režim Nemluvňa',
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w900,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '${kid.displayName} je ešte maličká – zatiaľ nemá žiadne úlohy ani body. Keď vyrastie do škôlky alebo školy, rodič jej prepne režim.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: isDark ? Colors.white70 : const Color(0xFF64748B),
+                      height: 1.45,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // Clamp tab index when in simplified 3-tab Kindergarten mode (0: Tasks, 1: Rewards, 2: Workout)
+    final safeIndex = isKindergartenMode ? (_currentIndex > 2 ? 0 : _currentIndex) : _currentIndex;
+
     return Scaffold(
       extendBody: true,
       backgroundColor: isDark ? const Color(0xFF0D0F18) : const Color(0xFFF8FAFC),
@@ -740,15 +825,21 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
 
             // Main Content Selection
             Expanded(
-              child: _currentIndex == 0
-                  ? TasksSectionWidget(isParentView: false, selectedChild: kid)
-                  : (_currentIndex == 1
-                      ? _buildChildTestsSection(context, kid, t)
-                      : (_currentIndex == 2
+              child: isKindergartenMode
+                  ? (safeIndex == 0
+                      ? TasksSectionWidget(isParentView: false, selectedChild: kid)
+                      : (safeIndex == 1
                           ? _buildChildRewardsSection(context, kid, t)
-                          : (_currentIndex == 3
-                              ? _buildBookDiarySection(context, kid, t)
-                              : _buildChildExerciseSection(context, kid, t)))),
+                          : _buildChildExerciseSection(context, kid, t)))
+                  : (safeIndex == 0
+                      ? TasksSectionWidget(isParentView: false, selectedChild: kid)
+                      : (safeIndex == 1
+                          ? _buildChildTestsSection(context, kid, t)
+                          : (safeIndex == 2
+                              ? _buildChildRewardsSection(context, kid, t)
+                              : (safeIndex == 3
+                                  ? _buildBookDiarySection(context, kid, t)
+                                  : _buildChildExerciseSection(context, kid, t))))),
             ),
           ],
         ),
@@ -771,7 +862,7 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
           ),
         ],
       ),
-      floatingActionButton: _currentIndex == 3
+      floatingActionButton: (!isKindergartenMode && safeIndex == 3)
           ? FloatingActionButton.extended(
               onPressed: () => _showAddEditBookDialog(context, kid, t),
               backgroundColor: kidColor,
@@ -783,7 +874,7 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
             )
           : null,
       bottomNavigationBar: FloatingIslandNavBar(
-        currentIndex: _currentIndex,
+        currentIndex: safeIndex,
         isDark: isDark,
         activePillGradient: kidGradient,
         onTap: (index) {
@@ -791,28 +882,43 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
             _currentIndex = index;
           });
         },
-        items: [
-          FloatingNavItem(
-            icon: Icons.playlist_add_check_rounded,
-            label: t('tab_todo'),
-          ),
-          FloatingNavItem(
-            icon: Icons.school_rounded,
-            label: langProvider.languageCode == 'sk' ? 'Testy' : 'Tests',
-          ),
-          FloatingNavItem(
-            icon: Icons.card_giftcard_rounded,
-            label: t('tab_rewards'),
-          ),
-          FloatingNavItem(
-            icon: Icons.menu_book_rounded,
-            label: t('book_diary_title'),
-          ),
-          FloatingNavItem(
-            icon: Icons.fitness_center_rounded,
-            label: langProvider.languageCode == 'sk' ? 'Rozcvička' : 'Workout',
-          ),
-        ],
+        items: isKindergartenMode
+            ? [
+                FloatingNavItem(
+                  icon: Icons.playlist_add_check_rounded,
+                  label: t('tab_todo'),
+                ),
+                FloatingNavItem(
+                  icon: Icons.card_giftcard_rounded,
+                  label: t('tab_rewards'),
+                ),
+                FloatingNavItem(
+                  icon: Icons.fitness_center_rounded,
+                  label: langProvider.languageCode == 'sk' ? 'Rozcvička' : 'Workout',
+                ),
+              ]
+            : [
+                FloatingNavItem(
+                  icon: Icons.playlist_add_check_rounded,
+                  label: t('tab_todo'),
+                ),
+                FloatingNavItem(
+                  icon: Icons.school_rounded,
+                  label: langProvider.languageCode == 'sk' ? 'Testy' : 'Tests',
+                ),
+                FloatingNavItem(
+                  icon: Icons.card_giftcard_rounded,
+                  label: t('tab_rewards'),
+                ),
+                FloatingNavItem(
+                  icon: Icons.menu_book_rounded,
+                  label: t('book_diary_title'),
+                ),
+                FloatingNavItem(
+                  icon: Icons.fitness_center_rounded,
+                  label: langProvider.languageCode == 'sk' ? 'Rozcvička' : 'Workout',
+                ),
+              ],
       ),
     );
   }
@@ -1819,6 +1925,11 @@ class _ChildDashboardState extends State<ChildDashboard> with SingleTickerProvid
       icon = Icons.school_rounded;
       title = isSk ? "Školský režim 🏫" : "School Mode 🏫";
       message = isSk ? "Dnes ťa čakajú školské a každodenné úlohy." : "You have school and everyday tasks today.";
+    } else if (resolvedMode == 'kindergarten') {
+      themeColor = Colors.green;
+      icon = Icons.toys_rounded;
+      title = isSk ? "Režim Škôlka 🧸" : "Kindergarten Mode 🧸";
+      message = isSk ? "Zjednodušený režim: jednoduché úlohy, odmeny a rozcvička!" : "Simplified mode: easy tasks, rewards & workout!";
     } else if (resolvedMode == 'vacation') {
       themeColor = Colors.orange;
       icon = Icons.sunny;

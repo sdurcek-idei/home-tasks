@@ -62,6 +62,11 @@ class AuthProvider extends ChangeNotifier {
     return _childDayModes[childId] ?? _dayMode;
   }
 
+  bool isChildBaby(String? childId) => getDayModeForChild(childId) == 'baby';
+  bool isChildKindergarten(String? childId) => getDayModeForChild(childId) == 'kindergarten';
+  List<UserEntity> get activeTaskChildren =>
+      _children.where((c) => !isChildBaby(c.uid)).toList();
+
   String get rawDayMode => _dayMode;
   List<UserEntity> get familyMembers => _familyMembers;
   bool get isLoading => _isLoading;
@@ -184,6 +189,9 @@ class AuthProvider extends ChangeNotifier {
     if (childId == null || childId.isEmpty || childId == 'all') {
       _dayMode = mode;
       for (final kid in _children) {
+        final existing = _childDayModes[kid.uid];
+        // Keep age-specific modes (baby / kindergarten) untouched when changing global family mode
+        if (existing == 'baby' || existing == 'kindergarten') continue;
         _childDayModes[kid.uid] = mode;
       }
       notifyListeners();

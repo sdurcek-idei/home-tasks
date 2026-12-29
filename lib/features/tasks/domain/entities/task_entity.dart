@@ -298,6 +298,7 @@ class TaskEntity {
   }
 
   bool isActiveForDate(DateTime date, String dayMode) {
+    if (dayMode == 'baby') return false;
     final dateStr = "${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}";
     if (excludedDates.contains(dateStr)) return false;
 
@@ -327,7 +328,7 @@ class TaskEntity {
       return scheduleDays.contains(date.weekday);
     }
     if (scheduleType == 'everyday') return true;
-    if (dayMode == 'school' && scheduleType == 'schoolDay') return true;
+    if ((dayMode == 'school' || dayMode == 'kindergarten') && scheduleType == 'schoolDay') return true;
     if (dayMode == 'vacation' && scheduleType == 'vacation') return true;
     return false;
   }
